@@ -16,7 +16,6 @@ from .const import (
     CONF_DISK_ENTITIES,
     CONF_MEM_ENTITY,
     CONF_NAME_FILTER,
-    CONF_PUSH_TOKEN,
     CONF_SCAN_INTERVAL,
     CONF_TEMPERATURE_ENTITIES,
     DEFAULT_SCAN_INTERVAL,
@@ -95,25 +94,29 @@ class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
         """Optional: report Home Assistant's own hardware to the collector."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            push_token = user_input.get(CONF_PUSH_TOKEN, "").strip()
-            if push_token:
+            chosen = [
+                user_input.get(CONF_CPU_ENTITY),
+                user_input.get(CONF_MEM_ENTITY),
+                *(user_input.get(CONF_TEMPERATURE_ENTITIES) or []),
+                *(user_input.get(CONF_DISK_ENTITIES) or []),
+            ]
+            if any(chosen):
                 try:
                     await push_report(
                         async_get_clientsession(self.hass),
                         self._user_data["url"],
-                        push_token,
+                        self._user_data["token"],
                         {"hostname": "home-assistant", "uptime_seconds": 0},
                     )
                 except Unauthorized:
-                    errors["push_token"] = "invalid_agent_token"
+                    errors["base"] = "token_not_agent"
                 except (Unreachable, ApiError):
-                    errors["push_token"] = "cannot_connect"
+                    errors["base"] = "token_not_agent"
             if not errors:
                 return self.async_create_entry(
                     title=urlparse(self._user_data["url"]).netloc,
                     data={
                         **self._user_data,
-                        CONF_PUSH_TOKEN: push_token,
                         CONF_CPU_ENTITY: user_input.get(CONF_CPU_ENTITY) or "",
                         CONF_MEM_ENTITY: user_input.get(CONF_MEM_ENTITY) or "",
                         CONF_TEMPERATURE_ENTITIES: user_input.get(
@@ -127,7 +130,6 @@ class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
             step_id="report",
             data_schema=vol.Schema(
                 {
-                    vol.Optional(CONF_PUSH_TOKEN, default=""): str,
                     vol.Optional(CONF_CPU_ENTITY): SENSOR_SELECTOR,
                     vol.Optional(CONF_MEM_ENTITY): SENSOR_SELECTOR,
                     vol.Optional(CONF_TEMPERATURE_ENTITIES): _sensor_multi(),
@@ -181,30 +183,7 @@ class HomestatsOptionsFlow(OptionsFlow):
         self, user_input: dict | None = None
     ) -> FlowResult:
         if user_input is not None:
-            merged = {**user_input}
-            push_token = merged.get(CONF_PUSH_TOKEN, "").strip()
-            if push_token and push_token != self._cur(CONF_PUSH_TOKEN, ""):
-                try:
-                    await push_report(
-                        async_get_clientsession(self.hass),
-                        self._entry.data["url"],
-                        push_token,
-                        {"hostname": "home-assistant", "uptime_seconds": 0},
-                    )
-                except Unauthorized:
-                    return self.async_show_form(
-                        step_id="init",
-                        data_schema=self._schema(),
-                        errors={"push_token": "invalid_agent_token"},
-                    )
-                except (Unreachable, ApiError):
-                    return self.async_show_form(
-                        step_id="init",
-                        data_schema=self._schema(),
-                        errors={"push_token": "cannot_connect"},
-                    )
-            merged[CONF_PUSH_TOKEN] = push_token
-            return self.async_create_entry(title="", data=merged)
+            return self.async_create_entry(title="", data=user_input)
         return self.async_show_form(step_id="init", data_schema=self._schema())
 
     def _cur(self, key: str, fallback):
@@ -220,7 +199,6 @@ class HomestatsOptionsFlow(OptionsFlow):
                     CONF_SCAN_INTERVAL,
                     default=self._cur(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
                 ): INTERVAL_SCHEMA,
-                vol.Optional(CONF_PUSH_TOKEN, default=self._cur(CONF_PUSH_TOKEN, "")): str,
                 vol.Optional(
                     CONF_CPU_ENTITY, default=self._cur(CONF_CPU_ENTITY, "") or None
                 ): SENSOR_SELECTOR,

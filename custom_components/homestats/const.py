@@ -5,8 +5,8 @@ CONF_SCAN_INTERVAL = "scan_interval"
 DEFAULT_SCAN_INTERVAL = 30
 
 # Push (Home Assistant -> collector via POST /api/v1/agent/report).
-# The token here must be an agent-scope token from `homestats token create`.
-CONF_PUSH_TOKEN = "push_token"
+# Uses the same API token as pulling; that token needs the agent scope:
+# `homestats token create -name NAME -scope read,agent`.
 CONF_CPU_ENTITY = "cpu_entity"
 CONF_MEM_ENTITY = "mem_entity"
 CONF_TEMPERATURE_ENTITIES = "temperature_entities"

@@ -54,17 +54,19 @@ configuration for settings that have not been changed.
 
 Setup has an optional second step: Home Assistant can post its own hardware
 stats to the collector, so the machine running Home Assistant appears as a
-live agent in the HomeStats app (this also acts as an alive ping).
+live agent in the HomeStats app (this also acts as an alive ping). Nothing
+extra to log in — it uses the same API token. To allow it, create the token
+with the agent scope on the collector machine:
 
-1. On the collector machine, create an **agent-scope** token:
-   `homestats token create -name homeassistant -scope agent`
-2. In the setup (or `Configure`) screen, paste that token and pick the
-   sensors to report: a CPU percent sensor, a memory-used-percent sensor,
-   any number of temperature sensors and disk-used-percent sensors.
+```
+homestats token create -name homeassistant -scope read,agent
+```
 
-Each report is sent to the collector's agent endpoint on the same poll
-interval; anything numeric works, and unselected sensors are simply left
-out. Leave the token empty to disable pushing.
+In setup (or `Configure`), pick the sensors to report: a CPU percent sensor,
+a memory-used-percent sensor, any number of temperature sensors and
+disk-used-percent sensors. Each report is sent to the collector on the same
+poll interval; anything numeric works, and unselected sensors are simply
+left out. Pick no sensors and pushing stays off.
 
 If the collector rejects the token, the integration shows a reauth prompt
 instead of failing silently; enter a new token there.

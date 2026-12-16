@@ -21,7 +21,6 @@ from .const import (
     CONF_CPU_ENTITY,
     CONF_DISK_ENTITIES,
     CONF_MEM_ENTITY,
-    CONF_PUSH_TOKEN,
     CONF_SCAN_INTERVAL,
     CONF_TEMPERATURE_ENTITIES,
     DEFAULT_SCAN_INTERVAL,
@@ -86,11 +85,16 @@ def build_payload(hass: HomeAssistant, entry: ConfigEntry, started: float) -> di
 
 
 async def async_start_pusher(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Start periodic reports when a push token is configured."""
-    push_token = entry.options.get(CONF_PUSH_TOKEN, entry.data.get(CONF_PUSH_TOKEN, ""))
-    if not push_token:
+    """Start periodic reports when at least one report entity is configured."""
+    def opt(key: str):
+        return entry.options.get(key, entry.data.get(key))
+
+    if not any(
+        opt(k) for k in (CONF_CPU_ENTITY, CONF_MEM_ENTITY, CONF_DISK_ENTITIES, CONF_TEMPERATURE_ENTITIES)
+    ):
         return
     base_url = entry.data["url"]
+    token = entry.data["token"]
     started = time.time()
     warned: set[str] = set()
 
@@ -98,13 +102,13 @@ async def async_start_pusher(hass: HomeAssistant, entry: ConfigEntry) -> None:
         payload = build_payload(hass, entry, started)
         try:
             await push_report(
-                async_get_clientsession(hass), base_url, push_token, payload
+                async_get_clientsession(hass), base_url, token, payload
             )
             warned.clear()
         except Unauthorized as err:
             if "auth" not in warned:
                 warned.add("auth")
-                _LOGGER.error("HomeStats push rejected (check agent token): %s", err)
+                _LOGGER.error("HomeStats push rejected (check token scope): %s", err)
         except (Unreachable, ApiError) as err:
             if "conn" not in warned:
                 warned.add("conn")
