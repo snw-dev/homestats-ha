@@ -73,7 +73,9 @@ _UNIT_TO_BYTES = {
 
 
 def _disk_mount(label: str) -> str:
-    """"Disk usage /config" -> "/config"; other labels keep the whole label."""
+    """"System Monitor disk use /config" -> "/config"; else whole label."""
+    if label.lower().startswith("system monitor "):
+        label = label[len("System Monitor "):]
     words = label.split()
     if (
         len(words) > 2
