@@ -72,7 +72,8 @@ are **disabled by default** — enable exactly the percent-based ones:
 |---|---|
 | **Processor use** (`sensor.system_monitor_processor_use`) | CPU % |
 | **Memory usage** (`sensor.system_monitor_memory_usage`) | RAM % — *not* "Memory use", that's MB |
-| **Disk usage /** (`sensor.system_monitor_disk_usage`) | disk used % — *not* "Disk use"/"Disk free", those are MB |
+| **Disk usage /** (`sensor.system_monitor_disk_usage`) | disk used % |
+| **Disk use /** and **Disk free /** (optional) | used/free bytes, converted from the sensor's unit |
 | **Processor temperature** (`sensor.system_monitor_processor_temperature`) | CPU temp |
 
 (Older HA versions name these without the `system_monitor_` prefix.)

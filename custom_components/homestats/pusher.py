@@ -58,6 +58,31 @@ def _label_unit(hass: HomeAssistant, entity_id: str) -> str:
     return f"{label} ({unit})" if unit else label
 
 
+_UNIT_TO_BYTES = {
+    "B": 1,
+    "KiB": 1024,
+    "MiB": 1024**2,
+    "GiB": 1024**3,
+    "TiB": 1024**4,
+    "kB": 1000,
+    "MB": 1000**2,
+    "GB": 1000**3,
+    "TB": 1000**4,
+}
+
+
+def _disk_mount(label: str) -> str:
+    """"Disk usage /config" -> "/config"; other labels keep the whole label."""
+    words = label.split()
+    if (
+        len(words) > 2
+        and words[0].lower() == "disk"
+        and words[1].lower() in ("usage", "use", "used", "free", "total")
+    ):
+        return " ".join(words[2:]) or label
+    return label
+
+
 def build_payload(hass: HomeAssistant, entry: ConfigEntry, started: float) -> dict:
     def opt(key: str):
         return entry.options.get(key, entry.data.get(key))
@@ -75,11 +100,30 @@ def build_payload(hass: HomeAssistant, entry: ConfigEntry, started: float) -> di
     mem = _num(hass, opt(CONF_MEM_ENTITY))
     if mem is not None:
         payload["mem_used_pct"] = mem
-    disks = []
+    # Disk pickers may hold % sensors (usage) and data-size sensors
+    # (use/free). Entities sharing a mount merge into one disk entry;
+    # sizes are converted to bytes for the collector's disk.free/disk.used.
+    by_mount: dict[str, dict] = {}
     for ent in opt(CONF_DISK_ENTITIES) or []:
-        pct = _num(hass, ent)
-        if pct is not None:
-            disks.append({"mount": _label(hass, ent), "used_pct": pct})
+        val = _num(hass, ent)
+        if val is None:
+            continue
+        state = hass.states.get(ent)
+        unit = (state.attributes.get("unit_of_measurement") or "") if state else ""
+        label = _label(hass, ent)
+        entry_disk = by_mount.setdefault(_disk_mount(label), {})
+        if unit == "%":
+            entry_disk["used_pct"] = val
+        elif unit in _UNIT_TO_BYTES:
+            low = label.lower()
+            key = "free" if "free" in low else "used" if "use" in low else None
+            if key:
+                entry_disk[key] = int(val * _UNIT_TO_BYTES[unit])
+    disks = [
+        {"mount": mount, **fields}
+        for mount, fields in by_mount.items()
+        if fields
+    ]
     if disks:
         payload["disks"] = disks
     temps = []

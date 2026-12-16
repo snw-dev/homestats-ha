@@ -17,7 +17,7 @@
           "cpu_entity": "CPU usage sensor (%)",
           "mem_entity": "Memory used sensor (%)",
           "temperature_entities": "Temperature sensors",
-          "disk_entities": "Disk used sensors (%)",
+          "disk_entities": "Disk sensors (usage %, used, free)",
           "extra_entities": "Extra sensors/values to forward (any numeric entity)"
         }
       },
@@ -47,7 +47,7 @@
           "cpu_entity": "CPU usage sensor (%)",
           "mem_entity": "Memory used sensor (%)",
           "temperature_entities": "Temperature sensors",
-          "disk_entities": "Disk used sensors (%)",
+          "disk_entities": "Disk sensors (usage %, used, free)",
           "extra_entities": "Extra sensors/values to forward"
         }
       }
