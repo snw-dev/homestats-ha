@@ -14,7 +14,7 @@ need the HomeStats app.
 | **Prometheus Pushgateway** | Prometheus, then graph in Grafana |
 | **InfluxDB** (v1 or v2) | InfluxDB, then graph in Grafana or Chronograf |
 | **Webhook (JSON)** | anything that accepts a JSON POST: Node-RED, n8n, Home Assistant on another machine, your own API |
-| **HomeStats app** (optional) | the [HomeStats](https://github.com/snw-dev/HomeStats) collector; Home Assistant shows up as a live agent |
+| **HomeStats app** (optional) | the [HomeStats](https://snw.com.au/apps#homestats) collector; Home Assistant shows up as a live agent |
 
 It only sends data. It doesn't create any sensors in Home Assistant.
 
