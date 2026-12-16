@@ -1,35 +1,79 @@
-# HomeStats for Home Assistant
+# HomeStats Custom Component
 
-Custom integration that creates one sensor per HomeStats metric series by
-polling the collector's generic metrics endpoint (`GET /api/v1/metrics`).
+[![hacs_badge](https://img.shields.io/badge/HACS-Default-orange.svg?style=for-the-badge)](https://github.com/hacs/integration)
+![GitHub Release](https://img.shields.io/github/v/release/snw-dev/homestats-ha?style=for-the-badge)
+![Maintenance](https://img.shields.io/maintenance/yes/2026?style=for-the-badge)
 
-## Install (manual)
+This Home Assistant custom component shows the metrics collected by the
+[HomeStats](https://github.com/snw-dev/HomeStats) collector as sensors. It
+polls the collector's generic metrics endpoint (`GET /api/v1/metrics`) and
+creates one sensor per metric series — for example server CPU and memory,
+disk usage per mount, temperatures, and one sensor per container. Units and
+gauge/counter behaviour come from the collector's metric definitions.
 
-1. Copy `custom_components/homestats` into `<ha config>/custom_components/homestats`.
-2. Restart Home Assistant.
-3. Settings > Devices & Services > Add Integration > **HomeStats**.
-4. Enter the collector URL (e.g. `http://192.168.0.2:8095`) and an API token
-   (create one in the HomeStats app; tokens are stored server-side and never
-   shown again — make a new one for Home Assistant).
-5. Optionally set a metric name filter (e.g. `server` exports all
-   `server.*` metrics) and the poll interval (default 30 s).
+**NOTE:** Home Assistant must be able to reach your HomeStats collector
+(LAN only by default), and you need an API token created in the HomeStats
+app. Tokens are never shown again after creation, so make a new one for
+Home Assistant.
 
-Every metric series (metric + entity, e.g. `container.cpu.usage` for each
-container) becomes a sensor under one **HomeStats** device. Units and
-gauge/counter kinds come from the collector's `metrics` table; counters get
-`state_class: total` so HA can compute deltas.
+## Installation
 
-If the token stops working the integration shows a reauth prompt instead of
-silently failing.
+This component can be installed via the Home Assistant Marketplace, or manually.
 
-## HACS
+### Marketplace
 
-To offer this on HACS, `custom_components/` and `hacs.json` must sit at the
-root of the repo (or of a dedicated integration repo — this folder is a
-drop-in for that). Until then install manually as above.
+If you are running Home Assistant version 2026.11 or newer, use the [Marketplace](https://www.home-assistant.io/integrations/marketplace/) in Home Assistant's "Settings" to search for 'homestats' and install it.
 
-## Tests
+If your Home Assistant is older than version 2026.11, you can install the component via the Marketplace's predecessor, [HACS](https://hacs.xyz/) (Home Assistant Community Store). If you do not have HACS installed, it will be necessary to install it first.
 
-From this folder: `python -m pytest tests -q` (needs `pytest` and `aiohttp`).
-The tests run the real HTTP client against a local fake collector: paging,
-401/auth, error envelopes, unreachable host, unit/name mapping.
+### Manual Installation
+Download the [latest stable release](https://github.com/snw-dev/homestats-ha/releases/latest) in either 'zip' or 'tar.gz' format, extract the archive, and copy the files in a new 'custom_components/homestats' directory in your Home Assistant installation.
+
+## Configuration
+After installation (which puts the files in place), the integration needs to be added to your Home Assistant instance to make it active, and then configured for your needs.
+
+### Assisted
+This link will open your Home Assistant instance (if you are on the same network) and begin the process of setting up the HomeStats integration.
+
+[![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=homestats)
+
+### Manual
+After you have installed the custom component (see above):
+
+1. Goto the `Configuration` -> `Integrations` page.
+2. On the bottom right of the page, click on the `+ Add Integration` sign to add an integration.
+3. Search for `HomeStats`. (If you don't see it, try refreshing your browser page to reload the cache.)
+4. Enter the collector URL (for example `http://192.168.0.2:8095`) and your API token, then submit.
+
+To change the metric name filter (e.g. `server` to export only `server.*`
+metrics) or the poll interval, open the integration and click `Configure`.
+Saved options are used as defaults, falling back to the original
+configuration for settings that have not been changed.
+
+If the collector rejects the token, the integration shows a reauth prompt
+instead of failing silently; enter a new token there.
+
+## Troubleshooting
+
+Please set your logging for the custom_component to debug:
+
+```yaml
+logger:
+  default: warn
+  logs:
+    custom_components.homestats: debug
+```
+
+Reload Home Assistant.
+
+Go to Settings → System → Logs, select the 'Home Assistant Core' log provider, and either open 'Filters' and select the 'HomeStats' integration or enter 'custom_components.homestats' (without the quotes) in the search box to check the logs for messages from the custom component.
+
+## Notes
+
+1. The integration polls the collector at the configured interval (default 30 seconds, minimum 5).
+2. Every metric series (metric name + entity) becomes a sensor under a single **HomeStats** device; new series appear automatically.
+3. All feature requests, issues and questions are welcome via the project repository on GitHub.
+
+## Release Notes
+
+See the project's [Releases](https://github.com/snw-dev/homestats-ha/releases) page on GitHub for release notes of each version.
