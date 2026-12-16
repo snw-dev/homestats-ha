@@ -127,3 +127,33 @@ async def fetch_latest(
             break
         offset += len(items)
     return samples
+
+
+async def push_report(
+    session: aiohttp.ClientSession,
+    base_url: str,
+    token: str,
+    payload: dict,
+    timeout_s: int = 10,
+) -> dict:
+    """POST /api/v1/agent/report with an agent-scope token."""
+    url = base_url.rstrip("/") + "/api/v1/agent/report"
+    try:
+        async with session.post(
+            url,
+            json=payload,
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=aiohttp.ClientTimeout(total=timeout_s),
+        ) as resp:
+            if resp.status == 401:
+                raise Unauthorized("collector rejected the agent token")
+            try:
+                body = await resp.json()
+            except ValueError:
+                body = None
+    except (aiohttp.ClientError, TimeoutError) as err:
+        raise Unreachable(str(err)) from err
+    if resp.status != 200 or not body or body.get("status") not in ("ok", "partial"):
+        err = (body or {}).get("error") or {}
+        raise ApiError(err.get("message") or f"HTTP {resp.status} from collector")
+    return body.get("data") or {}

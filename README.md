@@ -50,6 +50,22 @@ metrics) or the poll interval, open the integration and click `Configure`.
 Saved options are used as defaults, falling back to the original
 configuration for settings that have not been changed.
 
+### Reporting Home Assistant's hardware back to HomeStats
+
+Setup has an optional second step: Home Assistant can post its own hardware
+stats to the collector, so the machine running Home Assistant appears as a
+live agent in the HomeStats app (this also acts as an alive ping).
+
+1. On the collector machine, create an **agent-scope** token:
+   `homestats token create -name homeassistant -scope agent`
+2. In the setup (or `Configure`) screen, paste that token and pick the
+   sensors to report: a CPU percent sensor, a memory-used-percent sensor,
+   any number of temperature sensors and disk-used-percent sensors.
+
+Each report is sent to the collector's agent endpoint on the same poll
+interval; anything numeric works, and unselected sensors are simply left
+out. Leave the token empty to disable pushing.
+
 If the collector rejects the token, the integration shows a reauth prompt
 instead of failing silently; enter a new token there.
 

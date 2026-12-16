@@ -26,6 +26,7 @@ Sample = _mod.Sample
 Unauthorized = _mod.Unauthorized
 Unreachable = _mod.Unreachable
 fetch_latest = _mod.fetch_latest
+push_report = _mod.push_report
 human_name = _mod.human_name
 map_unit = _mod.map_unit
 state_class_for = _mod.state_class_for
@@ -72,8 +73,29 @@ def make_app(mode="ok"):
         limit = int(request.query.get("limit", "1000"))
         return web.json_response(envelope(ITEMS[offset:offset + limit]))
 
+    async def report(request):
+        auth = request.headers.get("Authorization", "")
+        if mode == "auth" and auth != "Bearer agentgood":
+            return web.json_response(
+                {"status": "error", "timestamp": "",
+                 "error": {"code": "unauthorized", "message": "bad agent token"}},
+                status=401,
+            )
+        if mode == "error":
+            return web.json_response(
+                {"status": "error", "timestamp": "",
+                 "error": {"code": "internal", "message": "db went bang"}},
+                status=500,
+            )
+        body = await request.json()
+        return web.json_response(
+            {"status": "ok", "timestamp": "",
+             "data": {"agent_id": "homeassistant", "echo": body}}
+        )
+
     app = web.Application()
     app.router.add_get("/api/v1/metrics", metrics)
+    app.router.add_post("/api/v1/agent/report", report)
     return app
 
 
@@ -122,6 +144,32 @@ def test_error_envelope_raises_api_error():
 def test_unreachable_host():
     with pytest.raises(Unreachable):
         run_with_server(lambda s, _: fetch_latest(s, "http://127.0.0.1:1", "good", timeout_s=2))
+
+
+def test_push_report_ok():
+    payload = {"hostname": "ha", "uptime_seconds": 5,
+               "temps": [{"label": "CPU", "value": 44.0}]}
+    data = run_with_server(
+        lambda s, base: push_report(s, base, "agentgood", payload)
+    )
+    assert data["agent_id"] == "homeassistant"
+    assert data["echo"] == payload
+
+
+def test_push_report_bad_token():
+    with pytest.raises(Unauthorized):
+        run_with_server(
+            lambda s, base: push_report(s, base, "wrong", {"hostname": "ha"}),
+            mode="auth",
+        )
+
+
+def test_push_report_error_envelope():
+    with pytest.raises(ApiError, match="db went bang"):
+        run_with_server(
+            lambda s, base: push_report(s, base, "agentgood", {"hostname": "ha"}),
+            mode="error",
+        )
 
 
 def test_map_unit():

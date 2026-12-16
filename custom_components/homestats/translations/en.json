@@ -10,6 +10,17 @@
           "scan_interval": "Poll interval (seconds)"
         }
       },
+      "report": {
+        "title": "Report hardware to HomeStats",
+        "description": "Optional. Home Assistant can report its own hardware to the collector, so it appears as a live agent in HomeStats. Create an agent-scope token with `homestats token create -name homeassistant -scope agent`.",
+        "data": {
+          "push_token": "Agent token (empty to skip)",
+          "cpu_entity": "CPU usage sensor (%)",
+          "mem_entity": "Memory used sensor (%)",
+          "temperature_entities": "Temperature sensors",
+          "disk_entities": "Disk used sensors (%)"
+        }
+      },
       "reauth_confirm": {
         "title": "Reconnect to HomeStats",
         "description": "Enter a new API token for {url}.",
@@ -19,6 +30,7 @@
     "error": {
       "cannot_connect": "Could not reach the collector at that URL.",
       "invalid_auth": "The collector rejected the token.",
+      "invalid_agent_token": "The collector rejected the agent token.",
       "invalid_url": "The URL must start with http:// or https://"
     },
     "abort": {
@@ -31,9 +43,18 @@
       "init": {
         "data": {
           "name_filter": "Metric name filter (empty for all)",
-          "scan_interval": "Poll interval (seconds)"
+          "scan_interval": "Poll interval (seconds)",
+          "push_token": "Agent token (empty to disable push)",
+          "cpu_entity": "CPU usage sensor (%)",
+          "mem_entity": "Memory used sensor (%)",
+          "temperature_entities": "Temperature sensors",
+          "disk_entities": "Disk used sensors (%)"
         }
       }
+    },
+    "error": {
+      "cannot_connect": "Could not reach the collector at that URL.",
+      "invalid_agent_token": "The collector rejected the agent token."
     }
   }
 }
