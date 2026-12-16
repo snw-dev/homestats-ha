@@ -63,7 +63,7 @@ async def push_report(
             except ValueError:
                 body = None
     except (aiohttp.ClientError, TimeoutError) as err:
-        raise Unreachable(str(err)) from err
+        raise Unreachable(str(err) or type(err).__name__) from err
     if resp.status != 200 or not body or body.get("status") not in ("ok", "partial"):
         err = (body or {}).get("error") or {}
         raise ApiError(err.get("message") or f"HTTP {resp.status} from collector")
@@ -177,4 +177,4 @@ async def push_target(
                 text = (await resp.text())[:200]
                 raise ApiError(f"HTTP {resp.status} from {target}: {text}")
     except (aiohttp.ClientError, TimeoutError) as err:
-        raise Unreachable(str(err)) from err
+        raise Unreachable(str(err) or type(err).__name__) from err

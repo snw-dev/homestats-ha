@@ -188,7 +188,7 @@ async def async_start_pusher(hass: HomeAssistant, entry: ConfigEntry) -> None:
         except (Unreachable, ApiError) as err:
             if "conn" not in warned:
                 warned.add("conn")
-                _LOGGER.warning("HomeStats push to %s failed: %s", target, err)
+                _LOGGER.warning("HomeStats push to %s failed: %s", target, str(err) or type(err).__name__)
 
     interval = entry.options.get(
         CONF_SCAN_INTERVAL, entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
