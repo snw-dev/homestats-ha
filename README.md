@@ -95,7 +95,7 @@ To change the target, URL or token, use **⋮ → Reconfigure** on the entry.
 ## Target URLs and data formats
 
 **Prometheus Pushgateway**: the base URL, e.g. `http://pushgateway:9091`.
-Each report replaces the group `job="homestats", instance="<HA location name>"`
+Each report replaces the group `job="homestats", instance="Home Assistant"` (plus your location name if you set one)
 (`PUT /metrics/job/homestats/instance/<name>`). Metrics are gauges:
 `homestats_cpu_pct`, `homestats_mem_used_pct`, `homestats_uptime_seconds`,
 `homestats_disk_used_pct{mount}`, `homestats_disk_used_bytes{mount}`,

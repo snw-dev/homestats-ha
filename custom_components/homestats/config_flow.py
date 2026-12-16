@@ -19,6 +19,7 @@ from .client import (
     Unreachable,
     push_target,
 )
+from .pusher import display_name
 from .const import (
     CONF_CPU_ENTITY,
     CONF_DISK_ENTITIES,
@@ -143,7 +144,7 @@ class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
     async def _try_push(self, target: str, url: str, token: str) -> str | None:
         """Send one minimal test report to a push-only target."""
         payload = {
-            "hostname": self.hass.config.location_name or "home-assistant",
+            "hostname": display_name(self.hass),
             "uptime_seconds": 0,
         }
         try:

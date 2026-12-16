@@ -87,12 +87,24 @@ def _disk_mount(label: str) -> str:
     return label
 
 
+def display_name(hass: HomeAssistant) -> str:
+    """Name shown for this machine on the target.
+
+    HA's location name defaults to "Home", which says nothing on a list of
+    machines, so always lead with "Home Assistant".
+    """
+    location = (hass.config.location_name or "").strip()
+    if not location or location.lower() in ("home", "home assistant"):
+        return "Home Assistant"
+    return f"Home Assistant ({location})"
+
+
 def build_payload(hass: HomeAssistant, entry: ConfigEntry, started: float) -> dict:
     def opt(key: str):
         return entry.options.get(key, entry.data.get(key))
 
     payload: dict = {
-        "hostname": hass.config.location_name or "home-assistant",
+        "hostname": display_name(hass),
         "os": f"Home Assistant {HA_VERSION}",
         "arch": platform.machine(),
         "agent_version": "homestats-ha",
