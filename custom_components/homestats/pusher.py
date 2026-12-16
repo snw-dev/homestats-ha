@@ -129,7 +129,8 @@ def _boot_time(hass: HomeAssistant) -> float | None:
     for state in all_states("sensor"):
         if (
             "last_boot" in state.entity_id
-            and state.attributes.get("device_class") == "timestamp"
+            # "timestamp" in older HA, "uptime" in newer releases
+            and state.attributes.get("device_class") in ("timestamp", "uptime")
         ):
             try:
                 return datetime.fromisoformat(state.state).timestamp()
