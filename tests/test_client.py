@@ -28,47 +28,8 @@ Unreachable = _mod.Unreachable
 push_report = _mod.push_report
 push_target = _mod.push_target
 
-ITEMS = [
-    {"name": "server.cpu.usage", "unit": "percent", "kind": "gauge",
-     "entity": "system", "ts": 1700000000, "value": 12.5},
-    {"name": "homestats.speedtest.runs", "unit": "count", "kind": "counter",
-     "entity": "", "ts": 1700000001, "value": 7},
-    {"name": "container.cpu.usage", "unit": "percent", "kind": "gauge",
-     "entity": "frigate", "ts": 1700000002, "value": 3.25},
-]
-
-
-def envelope(items, total=None):
-    return {
-        "status": "ok",
-        "timestamp": "2023-11-14T22:13:20Z",
-        "data": {"items": items, "total": len(ITEMS) if total is None else total, "limit": 2, "offset": 0},
-    }
-
-
 def make_app(mode="ok"):
     calls = {"n": 0}
-
-    async def metrics(request):
-        calls["n"] += 1
-        auth = request.headers.get("Authorization", "")
-        if mode == "auth" and auth != "Bearer good":
-            return web.json_response(
-                {"status": "error", "timestamp": "",
-                 "error": {"code": "unauthorized", "message": "bad token"}},
-                status=401,
-            )
-        if request.query.get("name") == "server":
-            return web.json_response(envelope(ITEMS[:1], total=1))
-        if mode == "error":
-            return web.json_response(
-                {"status": "error", "timestamp": "",
-                 "error": {"code": "internal", "message": "db went bang"}},
-                status=500,
-            )
-        offset = int(request.query.get("offset", "0"))
-        limit = int(request.query.get("limit", "1000"))
-        return web.json_response(envelope(ITEMS[offset:offset + limit]))
 
     async def report(request):
         auth = request.headers.get("Authorization", "")
@@ -84,6 +45,11 @@ def make_app(mode="ok"):
                  "error": {"code": "internal", "message": "db went bang"}},
                 status=500,
             )
+        if mode == "html":
+            return web.Response(text="<html>Bad Gateway</html>", status=502,
+                                content_type="text/html")
+        if mode == "list":
+            return web.json_response([1, 2])
         body = await request.json()
         return web.json_response(
             {"status": "ok", "timestamp": "",
@@ -91,7 +57,6 @@ def make_app(mode="ok"):
         )
 
     app = web.Application()
-    app.router.add_get("/api/v1/metrics", metrics)
     app.router.add_post("/api/v1/agent/report", report)
     return app
 
@@ -110,14 +75,6 @@ def run_with_server(coro_fn, mode="ok"):
             await runner.cleanup()
 
     return asyncio.run(drive())
-
-
-
-
-
-
-
-
 
 
 def test_unreachable_host():
@@ -153,8 +110,20 @@ def test_push_report_error_envelope():
         )
 
 
+@pytest.mark.parametrize("mode", ["html", "list"])
+def test_push_report_odd_reply_is_api_error(mode):
+    with pytest.raises(ApiError):
+        run_with_server(
+            lambda s, base: push_report(s, base, "agentgood", {"hostname": "ha"}),
+            mode=mode,
+        )
 
 
+def test_influx_newline_in_label_and_empty_payload():
+    out = _mod.to_influx({"hostname": "ha", "temps": [{"label": "a\nb", "value": 1}]})
+    assert out.count("\n") == 1
+    assert _mod.to_influx({}) == ""
+    assert _mod.to_prometheus({}) == ""
 
 
 # --- push targets -----------------------------------------------------------

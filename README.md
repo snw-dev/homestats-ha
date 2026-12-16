@@ -39,8 +39,6 @@ Do these steps in order.
 | **Disk use /** and **Disk free /** (optional) | used/free bytes, converted from the sensor's unit |
 | **Processor temperature** (`sensor.system_monitor_processor_temperature`) | CPU temp |
 
-(Older HA versions name these without the `system_monitor_` prefix.)
-
 (Older Home Assistant versions name these without the `system_monitor_` prefix.)
 
 You can skip the rest of System Monitor's sensors (load, pressure, swap,
@@ -132,8 +130,8 @@ and a single `value` field. InfluxDB adds the timestamp.
 
 If you set a token, it is sent as `Authorization: Bearer <token>`.
 
-To change the metric name filter (e.g. `server` to export only `server.*`
-metrics) or the poll interval, open the integration and click `Configure`.
+To change the sensors or the push interval, open the integration and click
+`Configure`; to change the target, URL or token, use `Reconfigure`.
 Saved options are used as defaults, falling back to the original
 configuration for settings that have not been changed.
 

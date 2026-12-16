@@ -189,7 +189,9 @@ class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
                 {
                     vol.Required(CONF_TARGET): TARGET_SELECTOR,
                     vol.Required("url"): str,
-                    vol.Optional("token", default=""): str,
+                    vol.Optional("token", default=""): selector.TextSelector(
+                        selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+                    ),
                     vol.Optional(
                         CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL
                     ): INTERVAL_SCHEMA,
@@ -236,7 +238,9 @@ class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
                         CONF_TARGET, default=data.get(CONF_TARGET, TARGET_HOMESTATS)
                     ): TARGET_SELECTOR,
                     vol.Required("url", default=data.get("url", "")): str,
-                    vol.Optional("token", default=data.get("token", "")): str,
+                    vol.Optional("token", default=data.get("token", "")): selector.TextSelector(
+                        selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+                    ),
                 }
             ),
             errors=errors,

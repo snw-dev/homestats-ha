@@ -59,11 +59,13 @@ async def push_report(
             if resp.status == 401:
                 raise Unauthorized("collector rejected the agent token")
             try:
-                body = await resp.json()
+                body = await resp.json(content_type=None)
             except ValueError:
                 body = None
     except (aiohttp.ClientError, TimeoutError) as err:
         raise Unreachable(str(err) or type(err).__name__) from err
+    if not isinstance(body, dict):
+        body = None
     if resp.status != 200 or not body or body.get("status") not in ("ok", "partial"):
         err = (body or {}).get("error") or {}
         raise ApiError(err.get("message") or f"HTTP {resp.status} from collector")
@@ -111,10 +113,11 @@ def to_prometheus(payload: dict) -> str:
             lines.append(f"# TYPE {name} gauge")
         label_txt = ",".join(f'{k}="{_prom_escape(v)}"' for k, v in labels.items())
         lines.append(f"{name}{{{label_txt}}} {value!r}" if label_txt else f"{name} {value!r}")
-    return "\n".join(lines) + "\n"
+    return "\n".join(lines) + "\n" if lines else ""
 
 
 def _influx_escape(value: str) -> str:
+    value = value.replace("\r", " ").replace("\n", " ")
     for ch in ("\\", ",", "=", " "):
         value = value.replace(ch, "\\" + ch)
     return value or "unknown"
@@ -127,7 +130,7 @@ def to_influx(payload: dict) -> str:
     for metric, labels, value in _rows(payload):
         tags = "".join(f",{k}={_influx_escape(v)}" for k, v in labels.items())
         lines.append(f"homestats_{metric},host={host}{tags} value={value!r}")
-    return "\n".join(lines) + "\n"
+    return "\n".join(lines) + "\n" if lines else ""
 
 
 async def push_target(
