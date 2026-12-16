@@ -1,0 +1,141 @@
+"""Config and options flow for the HomeStats integration."""
+from __future__ import annotations
+
+from urllib.parse import urlparse
+
+import voluptuous as vol
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, OptionsFlow
+from homeassistant.core import callback
+from homeassistant.data_entry_flow import FlowResult
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+
+from .client import ApiError, Unauthorized, Unreachable, fetch_latest
+from .const import CONF_NAME_FILTER, CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL, DOMAIN
+
+INTERVAL_SCHEMA = vol.All(vol.Coerce(int), vol.Range(min=5, max=3600))
+
+
+class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
+    VERSION = 1
+
+    async def _try_connect(self, url: str, token: str, name_filter: str) -> str | None:
+        try:
+            await fetch_latest(
+                async_get_clientsession(self.hass), url, token, name_filter, page_size=1
+            )
+        except Unauthorized:
+            return "invalid_auth"
+        except (Unreachable, ApiError):
+            return "cannot_connect"
+        return None
+
+    async def async_step_user(
+        self, user_input: dict | None = None
+    ) -> FlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            url = user_input["url"].strip().rstrip("/")
+            token = user_input["token"].strip()
+            name_filter = user_input.get(CONF_NAME_FILTER, "").strip()
+            if not url.startswith(("http://", "https://")):
+                errors["url"] = "invalid_url"
+            else:
+                err = await self._try_connect(url, token, name_filter)
+                if err:
+                    errors["base"] = err
+                else:
+                    await self.async_set_unique_id(urlparse(url).netloc.lower())
+                    self._abort_if_unique_id_configured()
+                    return self.async_create_entry(
+                        title=urlparse(url).netloc,
+                        data={
+                            "url": url,
+                            "token": token,
+                            CONF_NAME_FILTER: name_filter,
+                            CONF_SCAN_INTERVAL: int(
+                                user_input.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+                            ),
+                        },
+                    )
+        return self.async_show_form(
+            step_id="user",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("url", default="http://192.168.0.2:8095"): str,
+                    vol.Required("token"): str,
+                    vol.Optional(CONF_NAME_FILTER, default=""): str,
+                    vol.Optional(
+                        CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL
+                    ): INTERVAL_SCHEMA,
+                }
+            ),
+            errors=errors,
+        )
+
+    async def async_step_reauth(self, entry_data: dict) -> FlowResult:
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self, user_input: dict | None = None
+    ) -> FlowResult:
+        entry = self.hass.config_entries.async_get_entry(self.context["entry_id"])
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            token = user_input["token"].strip()
+            err = await self._try_connect(
+                entry.data["url"], token, entry.data.get(CONF_NAME_FILTER, "")
+            )
+            if err:
+                errors["base"] = err
+            else:
+                self.hass.config_entries.async_update_entry(
+                    entry, data={**entry.data, "token": token}
+                )
+                await self.hass.config_entries.async_reload(entry.entry_id)
+                return self.async_abort(reason="reauth_successful")
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=vol.Schema({vol.Required("token"): str}),
+            description_placeholders={"url": entry.data["url"]},
+            errors=errors,
+        )
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(
+        config_entry: ConfigEntry,
+    ) -> "HomestatsOptionsFlow":
+        return HomestatsOptionsFlow(config_entry)
+
+
+class HomestatsOptionsFlow(OptionsFlow):
+    def __init__(self, entry: ConfigEntry) -> None:
+        self._entry = entry
+
+    async def async_step_init(
+        self, user_input: dict | None = None
+    ) -> FlowResult:
+        if user_input is not None:
+            return self.async_create_entry(title="", data=user_input)
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(
+                        CONF_NAME_FILTER,
+                        default=self._entry.options.get(
+                            CONF_NAME_FILTER, self._entry.data.get(CONF_NAME_FILTER, "")
+                        ),
+                    ): str,
+                    vol.Optional(
+                        CONF_SCAN_INTERVAL,
+                        default=self._entry.options.get(
+                            CONF_SCAN_INTERVAL,
+                            self._entry.data.get(
+                                CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
+                            ),
+                        ),
+                    ): INTERVAL_SCHEMA,
+                }
+            ),
+        )

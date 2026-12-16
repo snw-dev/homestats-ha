@@ -1,0 +1,39 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to HomeStats",
+        "data": {
+          "url": "Collector URL",
+          "token": "API token",
+          "name_filter": "Metric name filter (optional, e.g. server)",
+          "scan_interval": "Poll interval (seconds)"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Reconnect to HomeStats",
+        "description": "Enter a new API token for {url}.",
+        "data": { "token": "API token" }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not reach the collector at that URL.",
+      "invalid_auth": "The collector rejected the token.",
+      "invalid_url": "The URL must start with http:// or https://"
+    },
+    "abort": {
+      "already_configured": "This collector is already configured.",
+      "reauth_successful": "Token updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "name_filter": "Metric name filter (empty for all)",
+          "scan_interval": "Poll interval (seconds)"
+        }
+      }
+    }
+  }
+}
