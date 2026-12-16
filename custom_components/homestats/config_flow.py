@@ -1,6 +1,7 @@
 """Config and options flow for the HomeStats integration."""
 from __future__ import annotations
 
+import re
 from urllib.parse import urlparse
 
 import voluptuous as vol
@@ -54,6 +55,10 @@ def _guess_sensors(hass) -> dict:
     def pct(state) -> bool:
         return (state.attributes.get("unit_of_measurement") or "") == "%"
 
+    def has(word: str, state) -> bool:
+        # whole-word match so "temp" never matches "attempted"
+        return word in re.split(r"[^a-z0-9]+", haystack(state))
+
     # Our own pulled metrics describe remote machines, never HA's own box.
     sensors = [
         s
@@ -66,18 +71,20 @@ def _guess_sensors(hass) -> dict:
             (
                 s.entity_id
                 for s in sensors
-                if pct(s) and any(w in haystack(s) for w in words)
+                if pct(s) and any(has(w, s) for w in words)
             ),
             "",
         )
 
     cpu = first("cpu", "processor")
-    mem = first("mem", "ram")
-    disks = [s.entity_id for s in sensors if pct(s) and "disk" in haystack(s)]
+    mem = first("mem", "memory", "ram")
+    disks = [s.entity_id for s in sensors if pct(s) and has("disk", s)]
     temps = [
         s.entity_id
         for s in sensors
-        if s.attributes.get("device_class") == "temperature" or "temp" in haystack(s)
+        if s.attributes.get("device_class") == "temperature"
+        or has("temp", s)
+        or has("temperature", s)
     ]
     return {
         CONF_CPU_ENTITY: cpu,
