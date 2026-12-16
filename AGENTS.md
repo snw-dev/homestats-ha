@@ -12,6 +12,7 @@ and no hard-coded home URLs/IPs.
   formatters). Keep it free of HA imports so tests can load it standalone.
 - `config_flow.py` (target, URL, optional token, then sensor picker), `pusher.py` (builds the report),
   `coordinator.py` + `sensor.py` (HomeStats pull only), `strings.json` = `translations/en.json` (keep identical).
+- `brand/icon.png` (256) + `icon@2x.png` (512): integration icon, drawn from the HomeStats app launcher art (HA 2026.3+ reads local brand images).
 - Entries made before 1.4 have no `target` key, which means HomeStats. Don't break that.
 
 ## Test
