@@ -1,3 +1,6 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# Assistant notes stay local, not in the public repo
+AGENTS.md
