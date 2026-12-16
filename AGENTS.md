@@ -23,7 +23,10 @@ and no hard-coded home URLs/IPs.
 - Minimum HA is 2024.12 (`hacs.json`): the options flow uses the built-in `self.config_entry`.
 
 ## Release
-- Bump `version` in `manifest.json`; the Marketplace/HACS pick up GitHub releases (tag `vX.Y.Z`).
+- Bump `version` in `manifest.json`; the Marketplace/HACS only offer GitHub **releases** (tag `vX.Y.Z`), so users get nothing until one is published (ask the owner first).
+- `manifest.json` keys must be `domain`, `name`, then alphabetical (hassfest fails otherwise).
+- `.github/workflows/validate.yml` (HACS action + hassfest) runs manually or on `v*` tags only.
+- Default-list submission: hacs/default PR #16534 (opened 2026-12-16, all checks green). New-repo PR titles must be `Adds new integration [owner/repo]` or the bot doesn't label it and checks are skipped. Never request reviewers there.
 
 ## Git workflow
 Branch -> commit (short plain message, no AI attribution) -> push -> `gh pr create --reviewer snw-dev`
