@@ -19,7 +19,6 @@ from .client import (
     Unreachable,
     push_target,
 )
-from .pusher import display_name
 from .const import (
     CONF_CPU_ENTITY,
     CONF_DISK_ENTITIES,
@@ -31,6 +30,7 @@ from .const import (
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
 )
+from .pusher import display_name
 
 INTERVAL_SCHEMA = vol.All(vol.Coerce(int), vol.Range(min=5, max=3600))
 
@@ -318,7 +318,6 @@ class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
 
 
 class HomestatsOptionsFlow(OptionsFlow):
-
     async def async_step_init(
         self, user_input: dict | None = None
     ) -> FlowResult:
