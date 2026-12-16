@@ -4,16 +4,17 @@
 ![GitHub Release](https://img.shields.io/github/v/release/snw-dev/homestats-ha?style=for-the-badge)
 ![Maintenance](https://img.shields.io/maintenance/yes/2026?style=for-the-badge)
 
-This Home Assistant custom component sends Home Assistant's own hardware
-stats (CPU, memory, disks, temperatures and any other numeric sensors you
-pick) to a target of your choice on a fixed interval:
+Send Home Assistant's own hardware stats (CPU, memory, disks, temperatures
+and any other numeric sensors you pick) to the monitoring system you
+already use, on a fixed interval. It works with standard tools; you don't
+need the HomeStats app.
 
-| Target | What it is for |
+| Target | Use it with |
 |---|---|
-| **HomeStats collector** | the [HomeStats](https://github.com/snw-dev/HomeStats) app; Home Assistant shows up as a live agent |
-| **Prometheus Pushgateway** | Prometheus scrapes the Pushgateway; graph it in Grafana |
-| **InfluxDB** | line protocol straight into InfluxDB (v1 or v2); graph it in Grafana |
-| **Webhook (JSON)** | any endpoint that accepts a JSON POST (Node-RED, n8n, your own API) |
+| **Prometheus Pushgateway** | Prometheus, then graph in Grafana |
+| **InfluxDB** (v1 or v2) | InfluxDB, then graph in Grafana or Chronograf |
+| **Webhook (JSON)** | anything that accepts a JSON POST: Node-RED, n8n, Home Assistant on another machine, your own API |
+| **HomeStats app** (optional) | the [HomeStats](https://github.com/snw-dev/HomeStats) collector; Home Assistant shows up as a live agent |
 
 It only sends data. It doesn't create any sensors in Home Assistant.
 
@@ -80,7 +81,7 @@ Go to **Settings → Devices & Services → Add Integration** and search for
 
 [![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=homestats)
 
-1. Pick a **target** (see below), enter its **URL** and, if it needs one, a **token**.
+1. Pick a **target**: Prometheus Pushgateway, InfluxDB, Webhook or the HomeStats app (see below), enter its **URL** and, if it needs one, a **token**.
 2. Click Submit. HomeStats sends a test report, so a wrong URL or token shows up straight away.
 
 ### Step 5: Pick the sensors to send
@@ -92,10 +93,6 @@ To change the sensors or the interval later, open the integration and click **Co
 To change the target, URL or token, use **⋮ → Reconfigure** on the entry.
 
 ## Target URLs and data formats
-
-**HomeStats collector**: the base URL, e.g. `http://192.168.1.10:8095`.
-Reports go to `POST /api/v1/agent/report`. If the collector uses auth, the token is sent as
-`Authorization: Bearer <token>`.
 
 **Prometheus Pushgateway**: the base URL, e.g. `http://pushgateway:9091`.
 Each report replaces the group `job="homestats", instance="<HA location name>"`
@@ -139,6 +136,10 @@ To change the metric name filter (e.g. `server` to export only `server.*`
 metrics) or the poll interval, open the integration and click `Configure`.
 Saved options are used as defaults, falling back to the original
 configuration for settings that have not been changed.
+
+**HomeStats app (collector)**: the base URL, e.g. `http://192.168.1.10:8095`.
+Reports go to `POST /api/v1/agent/report`. If the collector uses auth, the token is sent as
+`Authorization: Bearer <token>`.
 
 ## Choosing sensors
 
