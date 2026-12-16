@@ -105,6 +105,16 @@ def test_ip_and_uptime_from_last_boot():
     assert abs(payload["uptime_seconds"] - expected) < 5
 
 
+def test_last_boot_with_uptime_device_class():
+    boot = State("2026-11-06T01:07:35+00:00", "System Monitor Uptime")
+    boot.entity_id = "sensor.system_monitor_last_boot"
+    boot.attributes["device_class"] = "uptime"
+    hass = Hass({})
+    hass.states.async_all = lambda domain=None: [boot]
+    payload = pusher.build_payload(hass, entry(), time.time())
+    assert payload["uptime_seconds"] > 86400
+
+
 def test_no_last_boot_or_ip_falls_back():
     hass = Hass({})
     payload = pusher.build_payload(hass, entry(), time.time() - 100)
