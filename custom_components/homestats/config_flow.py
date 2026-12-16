@@ -80,6 +80,10 @@ def _guess_sensors(hass) -> dict:
         for s in hass.states.async_all(["sensor"])
         if not s.entity_id.startswith(f"sensor.{DOMAIN}_")
     ]
+    # System Monitor describes the machine itself; add-ons (Matter Server,
+    # etc.) expose their own cpu/memory % that must not win.
+    sensors.sort(key=lambda s: "system_monitor" not in s.entity_id
+                 and "system monitor" not in haystack(s))
 
     # System Monitor has %-unit pressure sensors (cpu_pressure_some_avg10,
     # memory_pressure_*) and free-percent sensors that must not win over the
