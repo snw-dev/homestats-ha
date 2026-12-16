@@ -37,7 +37,7 @@ class HomestatsCoordinator(DataUpdateCoordinator[dict[str, Sample]]):
         )
         try:
             samples = await fetch_latest(
-                session, self.base_url, self.entry.data["token"], name_filter
+                session, self.base_url, self.entry.data.get("token", ""), name_filter
             )
         except Unauthorized as err:
             raise ConfigEntryAuthFailed(str(err)) from err

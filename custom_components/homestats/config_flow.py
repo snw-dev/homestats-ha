@@ -11,7 +11,16 @@ from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .client import ApiError, Unauthorized, Unreachable, fetch_latest, push_report
+from .client import (
+    TARGET_HOMESTATS,
+    TARGETS,
+    ApiError,
+    Unauthorized,
+    Unreachable,
+    fetch_latest,
+    push_report,
+    push_target,
+)
 from .const import (
     CONF_CPU_ENTITY,
     CONF_DISK_ENTITIES,
@@ -19,6 +28,7 @@ from .const import (
     CONF_MEM_ENTITY,
     CONF_NAME_FILTER,
     CONF_SCAN_INTERVAL,
+    CONF_TARGET,
     CONF_TEMPERATURE_ENTITIES,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
@@ -29,6 +39,14 @@ INTERVAL_SCHEMA = vol.All(vol.Coerce(int), vol.Range(min=5, max=3600))
 SENSOR_SELECTOR = selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor"))
 
 ANY_SELECTOR = selector.EntitySelector(selector.EntitySelectorConfig())
+
+TARGET_SELECTOR = selector.SelectSelector(
+    selector.SelectSelectorConfig(
+        options=list(TARGETS),
+        translation_key=CONF_TARGET,
+        mode=selector.SelectSelectorMode.DROPDOWN,
+    )
+)
 
 
 def _sensor_multi() -> selector.EntitySelector:
@@ -120,24 +138,51 @@ class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
             return "cannot_connect"
         return None
 
+    async def _try_push(self, target: str, url: str, token: str) -> str | None:
+        """Send one minimal test report to a push-only target."""
+        payload = {
+            "hostname": self.hass.config.location_name or "home-assistant",
+            "uptime_seconds": 0,
+        }
+        try:
+            await push_target(
+                async_get_clientsession(self.hass), target, url, token, payload
+            )
+        except Unauthorized:
+            return "invalid_auth"
+        except (Unreachable, ApiError):
+            return "cannot_connect"
+        return None
+
     async def async_step_user(
         self, user_input: dict | None = None
     ) -> FlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
+            target = user_input.get(CONF_TARGET) or TARGET_HOMESTATS
             url = user_input["url"].strip().rstrip("/")
-            token = user_input["token"].strip()
+            token = (user_input.get("token") or "").strip()
             name_filter = user_input.get(CONF_NAME_FILTER, "").strip()
             if not url.startswith(("http://", "https://")):
                 errors["url"] = "invalid_url"
             else:
-                err = await self._try_connect(url, token, name_filter)
+                if target == TARGET_HOMESTATS:
+                    err = await self._try_connect(url, token, name_filter)
+                else:
+                    err = await self._try_push(target, url, token)
                 if err:
                     errors["base"] = err
                 else:
-                    await self.async_set_unique_id(urlparse(url).netloc.lower())
+                    # HomeStats keeps its pre-1.4 id (host) so old entries match.
+                    unique_id = (
+                        urlparse(url).netloc.lower()
+                        if target == TARGET_HOMESTATS
+                        else f"{target}:{url.lower()}"
+                    )
+                    await self.async_set_unique_id(unique_id)
                     self._abort_if_unique_id_configured()
                     self._user_data = {
+                        CONF_TARGET: target,
                         "url": url,
                         "token": token,
                         CONF_NAME_FILTER: name_filter,
@@ -150,8 +195,9 @@ class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
             step_id="user",
             data_schema=vol.Schema(
                 {
-                    vol.Required("url", default="http://192.168.0.2:8095"): str,
-                    vol.Required("token"): str,
+                    vol.Required(CONF_TARGET, default=TARGET_HOMESTATS): TARGET_SELECTOR,
+                    vol.Required("url"): str,
+                    vol.Optional("token", default=""): str,
                     vol.Optional(CONF_NAME_FILTER, default=""): str,
                     vol.Optional(
                         CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL
@@ -174,7 +220,11 @@ class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
                 *(user_input.get(CONF_DISK_ENTITIES) or []),
                 *(user_input.get(CONF_EXTRA_ENTITIES) or []),
             ]
-            if any(chosen):
+            homestats = self._user_data[CONF_TARGET] == TARGET_HOMESTATS
+            if not homestats and not any(chosen):
+                # Push-only targets have nothing to do without sensors.
+                errors["base"] = "no_sensors"
+            elif homestats and any(chosen):
                 try:
                     await push_report(
                         async_get_clientsession(self.hass),
@@ -187,8 +237,9 @@ class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
                 except (Unreachable, ApiError):
                     errors["base"] = "token_not_agent"
             if not errors:
+                netloc = urlparse(self._user_data["url"]).netloc
                 return self.async_create_entry(
-                    title=urlparse(self._user_data["url"]).netloc,
+                    title=netloc if homestats else f"{netloc} ({self._user_data[CONF_TARGET]})",
                     data={
                         **self._user_data,
                         CONF_CPU_ENTITY: user_input.get(CONF_CPU_ENTITY) or "",
@@ -234,7 +285,7 @@ class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
         entry = self.hass.config_entries.async_get_entry(self.context["entry_id"])
         errors: dict[str, str] = {}
         if user_input is not None:
-            token = user_input["token"].strip()
+            token = (user_input.get("token") or "").strip()
             err = await self._try_connect(
                 entry.data["url"], token, entry.data.get(CONF_NAME_FILTER, "")
             )
@@ -248,7 +299,7 @@ class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
                 return self.async_abort(reason="reauth_successful")
         return self.async_show_form(
             step_id="reauth_confirm",
-            data_schema=vol.Schema({vol.Required("token"): str}),
+            data_schema=vol.Schema({vol.Optional("token", default=""): str}),
             description_placeholders={"url": entry.data["url"]},
             errors=errors,
         )

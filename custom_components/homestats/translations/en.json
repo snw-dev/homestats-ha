@@ -2,17 +2,19 @@
   "config": {
     "step": {
       "user": {
-        "title": "Connect to HomeStats",
+        "title": "Where should Home Assistant send its stats?",
         "data": {
-          "url": "Collector URL",
-          "token": "API token",
-          "name_filter": "Metric name filter (optional, e.g. server)",
-          "scan_interval": "Poll interval (seconds)"
-        }
+          "target": "Target",
+          "url": "URL",
+          "token": "Token (optional)",
+          "name_filter": "Metric name filter (HomeStats only, optional)",
+          "scan_interval": "Interval (seconds)"
+        },
+        "description": "Pick a target and its URL. The token is optional: leave it blank if the target needs no auth.\n- HomeStats collector: base URL, e.g. http://192.168.1.10:8095 (also adds the collector's metrics as sensors)\n- Prometheus Pushgateway: base URL, e.g. http://pushgateway:9091\n- InfluxDB: full write URL, e.g. http://influx:8086/api/v2/write?org=home&bucket=homestats\n- Webhook: any URL that accepts a JSON POST"
       },
       "report": {
-        "title": "Report hardware to HomeStats",
-        "description": "Home Assistant reports its own hardware to the collector, so it appears as a live agent in HomeStats. Common sensors are preselected - adjust or just Submit. System Monitor's own sensors are disabled by default, so enable the ones you need first. Add anything else you want forwarded under Extra sensors. This needs a token with agent scope: create it with `homestats token create -name homeassistant -scope read,agent`.",
+        "title": "Choose what to send",
+        "description": "Home Assistant sends these sensors to the target on every interval. Common sensors are preselected - adjust or just Submit. System Monitor's own sensors are disabled by default, so enable the ones you need first. Add anything else under Extra sensors. For a HomeStats collector with auth, the token needs agent scope: `homestats token create -name homeassistant -scope read,agent`.",
         "data": {
           "cpu_entity": "CPU usage sensor (%)",
           "mem_entity": "Memory used sensor (%)",
@@ -24,17 +26,20 @@
       "reauth_confirm": {
         "title": "Reconnect to HomeStats",
         "description": "Enter a new API token for {url}.",
-        "data": { "token": "API token" }
+        "data": {
+          "token": "Token (optional)"
+        }
       }
     },
     "error": {
-      "cannot_connect": "Could not reach the collector at that URL.",
-      "invalid_auth": "The collector rejected the token.",
+      "cannot_connect": "Could not reach the target at that URL, or it rejected the test data.",
+      "invalid_auth": "The target rejected the token.",
       "token_not_agent": "The token cannot report hardware. Recreate it with `homestats token create -scope read,agent`.",
-      "invalid_url": "The URL must start with http:// or https://"
+      "invalid_url": "The URL must start with http:// or https://",
+      "no_sensors": "Pick at least one sensor to send."
     },
     "abort": {
-      "already_configured": "This collector is already configured.",
+      "already_configured": "This target is already configured.",
       "reauth_successful": "Token updated."
     }
   },
@@ -42,14 +47,24 @@
     "step": {
       "init": {
         "data": {
-          "name_filter": "Metric name filter (empty for all)",
-          "scan_interval": "Poll interval (seconds)",
+          "name_filter": "Metric name filter (HomeStats only, empty for all)",
+          "scan_interval": "Interval (seconds)",
           "cpu_entity": "CPU usage sensor (%)",
           "mem_entity": "Memory used sensor (%)",
           "temperature_entities": "Temperature sensors",
           "disk_entities": "Disk sensors (usage %, used, free)",
           "extra_entities": "Extra sensors/values to forward"
         }
+      }
+    }
+  },
+  "selector": {
+    "target": {
+      "options": {
+        "homestats": "HomeStats collector",
+        "pushgateway": "Prometheus Pushgateway",
+        "influxdb": "InfluxDB",
+        "webhook": "Webhook (JSON)"
       }
     }
   }
