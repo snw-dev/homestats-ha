@@ -14,7 +14,7 @@
       },
       "report": {
         "title": "Choose what to send",
-        "description": "Home Assistant sends these sensors to the target on every interval. Common sensors are preselected - adjust or just Submit. System Monitor's own sensors are disabled by default, so enable the ones you need first. Add anything else under Extra sensors. For a HomeStats collector with auth, the token needs agent scope: `homestats token create -name homeassistant -scope read,agent`.",
+        "description": "Choose the sensors to send to the target on each interval. Common sensors are preselected. Add any other numeric sensors under Extra sensors.",
         "data": {
           "cpu_entity": "CPU usage sensor (%)",
           "mem_entity": "Memory used sensor (%)",
@@ -34,7 +34,7 @@
     "error": {
       "cannot_connect": "Could not reach the target at that URL, or it rejected the test data.",
       "invalid_auth": "The target rejected the token.",
-      "token_not_agent": "The token cannot report hardware. Recreate it with `homestats token create -scope read,agent`.",
+      "token_not_agent": "The token is not allowed to send reports. Use a token with agent scope.",
       "invalid_url": "The URL must start with http:// or https://",
       "no_sensors": "Pick at least one sensor to send."
     },
