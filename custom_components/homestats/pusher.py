@@ -23,6 +23,7 @@ from .const import (
     CONF_MEM_ENTITY,
     CONF_SCAN_INTERVAL,
     CONF_TEMPERATURE_ENTITIES,
+    CONF_EXTRA_ENTITIES,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
 )
@@ -48,6 +49,13 @@ def _label(hass: HomeAssistant, entity_id: str) -> str:
     if state is not None:
         return str(state.attributes.get("friendly_name") or entity_id)
     return entity_id
+
+
+def _label_unit(hass: HomeAssistant, entity_id: str) -> str:
+    label = _label(hass, entity_id)
+    state = hass.states.get(entity_id)
+    unit = (state.attributes.get("unit_of_measurement") or "") if state else ""
+    return f"{label} ({unit})" if unit else label
 
 
 def build_payload(hass: HomeAssistant, entry: ConfigEntry, started: float) -> dict:
@@ -81,6 +89,13 @@ def build_payload(hass: HomeAssistant, entry: ConfigEntry, started: float) -> di
             temps.append({"label": _label(hass, ent), "value": val})
     if temps:
         payload["temps"] = temps
+    extras = []
+    for ent in opt(CONF_EXTRA_ENTITIES) or []:
+        val = _num(hass, ent)
+        if val is not None:
+            extras.append({"label": _label_unit(hass, ent), "value": val})
+    if extras:
+        payload["extras"] = extras
     return payload
 
 
@@ -90,7 +105,14 @@ async def async_start_pusher(hass: HomeAssistant, entry: ConfigEntry) -> None:
         return entry.options.get(key, entry.data.get(key))
 
     if not any(
-        opt(k) for k in (CONF_CPU_ENTITY, CONF_MEM_ENTITY, CONF_DISK_ENTITIES, CONF_TEMPERATURE_ENTITIES)
+        opt(k)
+        for k in (
+            CONF_CPU_ENTITY,
+            CONF_MEM_ENTITY,
+            CONF_DISK_ENTITIES,
+            CONF_TEMPERATURE_ENTITIES,
+            CONF_EXTRA_ENTITIES,
+        )
     ):
         return
     base_url = entry.data["url"]

@@ -12,12 +12,13 @@
       },
       "report": {
         "title": "Report hardware to HomeStats",
-        "description": "Optional. Home Assistant can report its own hardware to the collector, so it appears as a live agent in HomeStats. This needs a token with agent scope: create it with `homestats token create -name homeassistant -scope read,agent`.",
+        "description": "Home Assistant reports its own hardware to the collector, so it appears as a live agent in HomeStats. Common sensors are preselected - adjust or just Submit. Add anything else you want forwarded under Extra sensors. This needs a token with agent scope: create it with `homestats token create -name homeassistant -scope read,agent`.",
         "data": {
           "cpu_entity": "CPU usage sensor (%)",
           "mem_entity": "Memory used sensor (%)",
           "temperature_entities": "Temperature sensors",
-          "disk_entities": "Disk used sensors (%)"
+          "disk_entities": "Disk used sensors (%)",
+          "extra_entities": "Extra sensors/values to forward (any numeric entity)"
         }
       },
       "reauth_confirm": {
@@ -46,7 +47,8 @@
           "cpu_entity": "CPU usage sensor (%)",
           "mem_entity": "Memory used sensor (%)",
           "temperature_entities": "Temperature sensors",
-          "disk_entities": "Disk used sensors (%)"
+          "disk_entities": "Disk used sensors (%)",
+          "extra_entities": "Extra sensors/values to forward"
         }
       }
     }

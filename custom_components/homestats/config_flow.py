@@ -14,6 +14,7 @@ from .client import ApiError, Unauthorized, Unreachable, fetch_latest, push_repo
 from .const import (
     CONF_CPU_ENTITY,
     CONF_DISK_ENTITIES,
+    CONF_EXTRA_ENTITIES,
     CONF_MEM_ENTITY,
     CONF_NAME_FILTER,
     CONF_SCAN_INTERVAL,
@@ -26,11 +27,61 @@ INTERVAL_SCHEMA = vol.All(vol.Coerce(int), vol.Range(min=5, max=3600))
 
 SENSOR_SELECTOR = selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor"))
 
+ANY_SELECTOR = selector.EntitySelector(selector.EntitySelectorConfig())
+
 
 def _sensor_multi() -> selector.EntitySelector:
     return selector.EntitySelector(
         selector.EntitySelectorConfig(domain="sensor", multiple=True)
     )
+
+
+def _multi_any() -> selector.EntitySelector:
+    return selector.EntitySelector(selector.EntitySelectorConfig(multiple=True))
+
+
+def _guess_sensors(hass) -> dict:
+    """Best-guess System Monitor style entities to preselect."""
+
+    def pct(state) -> bool:
+        return (state.attributes.get("unit_of_measurement") or "") == "%"
+
+    sensors = hass.states.async_all(["sensor"])
+    ids = {s.entity_id for s in sensors}
+
+    cpu = next(
+        (
+            e
+            for e in ("sensor.processor_use", "sensor.cpu_usage", "sensor.processor_load")
+            if e in ids
+        ),
+        next((s.entity_id for s in sensors if "cpu" in s.entity_id.lower() and pct(s)), ""),
+    )
+    mem = next(
+        (
+            e
+            for e in ("sensor.memory_use_percent", "sensor.ram_used", "sensor.memory_used_percent")
+            if e in ids
+        ),
+        next((s.entity_id for s in sensors if "mem" in s.entity_id.lower() and pct(s)), ""),
+    )
+    disks = [
+        s.entity_id
+        for s in sensors
+        if "disk" in s.entity_id.lower() and pct(s)
+    ]
+    temps = [
+        s.entity_id
+        for s in sensors
+        if s.attributes.get("device_class") == "temperature"
+        or "temp" in s.entity_id.lower()
+    ]
+    return {
+        CONF_CPU_ENTITY: cpu,
+        CONF_MEM_ENTITY: mem,
+        CONF_DISK_ENTITIES: disks,
+        CONF_TEMPERATURE_ENTITIES: temps,
+    }
 
 
 class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
@@ -99,6 +150,7 @@ class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
                 user_input.get(CONF_MEM_ENTITY),
                 *(user_input.get(CONF_TEMPERATURE_ENTITIES) or []),
                 *(user_input.get(CONF_DISK_ENTITIES) or []),
+                *(user_input.get(CONF_EXTRA_ENTITIES) or []),
             ]
             if any(chosen):
                 try:
@@ -124,16 +176,28 @@ class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
                         )
                         or [],
                         CONF_DISK_ENTITIES: user_input.get(CONF_DISK_ENTITIES) or [],
+                        CONF_EXTRA_ENTITIES: user_input.get(CONF_EXTRA_ENTITIES) or [],
                     },
                 )
+        guess = _guess_sensors(self.hass)
         return self.async_show_form(
             step_id="report",
             data_schema=vol.Schema(
                 {
-                    vol.Optional(CONF_CPU_ENTITY): SENSOR_SELECTOR,
-                    vol.Optional(CONF_MEM_ENTITY): SENSOR_SELECTOR,
-                    vol.Optional(CONF_TEMPERATURE_ENTITIES): _sensor_multi(),
-                    vol.Optional(CONF_DISK_ENTITIES): _sensor_multi(),
+                    vol.Optional(
+                        CONF_CPU_ENTITY, default=guess[CONF_CPU_ENTITY] or None
+                    ): SENSOR_SELECTOR,
+                    vol.Optional(
+                        CONF_MEM_ENTITY, default=guess[CONF_MEM_ENTITY] or None
+                    ): SENSOR_SELECTOR,
+                    vol.Optional(
+                        CONF_TEMPERATURE_ENTITIES,
+                        default=guess[CONF_TEMPERATURE_ENTITIES],
+                    ): _sensor_multi(),
+                    vol.Optional(
+                        CONF_DISK_ENTITIES, default=guess[CONF_DISK_ENTITIES]
+                    ): _sensor_multi(),
+                    vol.Optional(CONF_EXTRA_ENTITIES, default=[]): _multi_any(),
                 }
             ),
             errors=errors,
@@ -213,5 +277,9 @@ class HomestatsOptionsFlow(OptionsFlow):
                     CONF_DISK_ENTITIES,
                     default=self._cur(CONF_DISK_ENTITIES, []),
                 ): _sensor_multi(),
+                vol.Optional(
+                    CONF_EXTRA_ENTITIES,
+                    default=self._cur(CONF_EXTRA_ENTITIES, []),
+                ): _multi_any(),
             }
         )
