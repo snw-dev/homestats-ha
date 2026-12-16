@@ -57,16 +57,18 @@ def test_cpu_mem_temps_with_fahrenheit_and_unavailable():
         "sensor.mem": State("unavailable", "Mem"),
         "sensor.t1": State(212, "Board", "°F"),
         "sensor.t2": State(41, "CPU temp", "°C"),
+        "sensor.t3": State(300.15, "Probe", "K"),
     })
     p = pusher.build_payload(hass, entry(**{
         const.CONF_CPU_ENTITY: "sensor.cpu",
         const.CONF_MEM_ENTITY: "sensor.mem",
-        const.CONF_TEMPERATURE_ENTITIES: ["sensor.t1", "sensor.t2"],
+        const.CONF_TEMPERATURE_ENTITIES: ["sensor.t1", "sensor.t2", "sensor.t3"],
     }), time.time() - 30)
     assert p["hostname"] == "Home Assistant"
     assert p["cpu_pct"] == 12.5
     assert "mem_used_pct" not in p
-    assert p["temps"] == [{"label": "Board", "value": 100.0}, {"label": "CPU temp", "value": 41.0}]
+    assert p["temps"] == [{"label": "Board", "value": 100.0}, {"label": "CPU temp", "value": 41.0},
+                         {"label": "Probe", "value": 27.0}]
     assert 29 <= p["uptime_seconds"] <= 31
 
 

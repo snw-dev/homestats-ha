@@ -101,9 +101,11 @@ def _disk_kind(label: str) -> str | None:
 
 
 def _celsius(value: float, unit: str) -> float:
-    """Temperature in °C; Fahrenheit sensors are converted."""
+    """Temperature in °C; Fahrenheit and Kelvin sensors are converted."""
     if unit in ("°F", "℉", "F"):
         return round((value - 32) * 5 / 9, 1)
+    if unit == "K":
+        return round(value - 273.15, 1)
     return value
 
 
