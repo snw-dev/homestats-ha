@@ -21,16 +21,27 @@
           "disk_entities": "Disk sensors (usage %, used, free)",
           "extra_entities": "Extra sensors/values to forward (any numeric entity)"
         }
+      },
+      "reconfigure": {
+        "title": "Change target",
+        "description": "Change where Home Assistant sends its stats. A test report is sent when you submit.",
+        "data": {
+          "target": "Target",
+          "url": "URL",
+          "token": "Token (optional)"
+        }
       }
     },
     "error": {
       "cannot_connect": "Could not reach the target at that URL, or it rejected the test data.",
       "invalid_auth": "The target rejected the token.",
       "invalid_url": "The URL must start with http:// or https://",
-      "no_sensors": "Pick at least one sensor to send."
+      "no_sensors": "Pick at least one sensor to send.",
+      "already_configured": "Another entry already uses this target."
     },
     "abort": {
-      "already_configured": "This target is already configured."
+      "already_configured": "This target is already configured.",
+      "reconfigure_successful": "Target updated."
     }
   },
   "options": {
