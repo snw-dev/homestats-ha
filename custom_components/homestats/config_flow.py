@@ -121,6 +121,18 @@ def _guess_sensors(hass) -> dict:
     }
 
 
+def _unique_id(target: str, url: str) -> str:
+    # HomeStats keeps its pre-1.4 id (host) so old entries match.
+    if target == TARGET_HOMESTATS:
+        return urlparse(url).netloc.lower()
+    return f"{target}:{url.lower()}"
+
+
+def _title(target: str, url: str) -> str:
+    netloc = urlparse(url).netloc
+    return netloc if target == TARGET_HOMESTATS else f"{netloc} ({target})"
+
+
 class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
@@ -155,13 +167,7 @@ class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
                 if err:
                     errors["base"] = err
                 else:
-                    # HomeStats keeps its pre-1.4 id (host) so old entries match.
-                    unique_id = (
-                        urlparse(url).netloc.lower()
-                        if target == TARGET_HOMESTATS
-                        else f"{target}:{url.lower()}"
-                    )
-                    await self.async_set_unique_id(unique_id)
+                    await self.async_set_unique_id(_unique_id(target, url))
                     self._abort_if_unique_id_configured()
                     self._user_data = {
                         CONF_TARGET: target,
@@ -187,6 +193,50 @@ class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
+    async def async_step_reconfigure(
+        self, user_input: dict | None = None
+    ) -> FlowResult:
+        """Change target, URL or token of an existing entry."""
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            target = user_input.get(CONF_TARGET) or TARGET_HOMESTATS
+            url = user_input["url"].strip().rstrip("/")
+            token = (user_input.get("token") or "").strip()
+            unique_id = _unique_id(target, url)
+            if not url.startswith(("http://", "https://")):
+                errors["url"] = "invalid_url"
+            elif any(
+                e.unique_id == unique_id and e.entry_id != entry.entry_id
+                for e in self._async_current_entries()
+            ):
+                errors["base"] = "already_configured"
+            else:
+                err = await self._try_push(target, url, token)
+                if err:
+                    errors["base"] = err
+                else:
+                    return self.async_update_reload_and_abort(
+                        entry,
+                        unique_id=unique_id,
+                        title=_title(target, url),
+                        data_updates={CONF_TARGET: target, "url": url, "token": token},
+                    )
+        data = entry.data
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_TARGET, default=data.get(CONF_TARGET, TARGET_HOMESTATS)
+                    ): TARGET_SELECTOR,
+                    vol.Required("url", default=data.get("url", "")): str,
+                    vol.Optional("token", default=data.get("token", "")): str,
+                }
+            ),
+            errors=errors,
+        )
+
     async def async_step_report(
         self, user_input: dict | None = None
     ) -> FlowResult:
@@ -200,13 +250,11 @@ class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
                 *(user_input.get(CONF_DISK_ENTITIES) or []),
                 *(user_input.get(CONF_EXTRA_ENTITIES) or []),
             ]
-            homestats = self._user_data[CONF_TARGET] == TARGET_HOMESTATS
             if not any(chosen):
                 errors["base"] = "no_sensors"
             if not errors:
-                netloc = urlparse(self._user_data["url"]).netloc
                 return self.async_create_entry(
-                    title=netloc if homestats else f"{netloc} ({self._user_data[CONF_TARGET]})",
+                    title=_title(self._user_data[CONF_TARGET], self._user_data["url"]),
                     data={
                         **self._user_data,
                         CONF_CPU_ENTITY: user_input.get(CONF_CPU_ENTITY) or "",

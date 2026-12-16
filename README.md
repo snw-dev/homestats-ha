@@ -83,8 +83,8 @@ Go to **Settings → Devices & Services → Add Integration** and search for
 The System Monitor sensors from step 1 are preselected. Check them, add
 anything else you want under **Extra sensors**, and click Submit. Done.
 
-To change the sensors or the interval later, open the
-integration and click **Configure**.
+To change the sensors or the interval later, open the integration and click **Configure**.
+To change the target, URL or token, use **⋮ → Reconfigure** on the entry.
 
 ## Target URLs and data formats
 
