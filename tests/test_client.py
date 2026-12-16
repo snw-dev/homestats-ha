@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import importlib.util
 import os
 
@@ -186,3 +187,124 @@ def test_state_class_and_human_name():
     assert state_class_for("gauge") == "measurement"
     assert human_name("server.cpu.usage", "system") == "Server Cpu Usage System"
     assert human_name("homestats.db.size_bytes", "") == "Homestats Db Size Bytes"
+
+
+# --- push targets -----------------------------------------------------------
+
+push_target = _mod.push_target
+to_prometheus = _mod.to_prometheus
+to_influx = _mod.to_influx
+auth_headers = _mod.auth_headers
+
+REPORT = {
+    "hostname": "ha box",
+    "uptime_seconds": 60,
+    "cpu_pct": 12.5,
+    "disks": [{"mount": "/", "used_pct": 40.0, "used": 400, "free": 600}],
+    "temps": [{"label": 'CPU "pkg"', "value": 44.0}],
+    "extras": [{"label": "Power, W (W)", "value": 230.0}],
+}
+
+
+def test_auth_headers_blank_token_sends_nothing():
+    assert auth_headers("") == {}
+    assert auth_headers(None) == {}
+    assert auth_headers(" t ") == {"Authorization": "Bearer t"}
+    assert auth_headers("t", "Token") == {"Authorization": "Token t"}
+
+
+def test_to_prometheus():
+    text = to_prometheus(REPORT)
+    assert "# TYPE homestats_cpu_pct gauge\nhomestats_cpu_pct 12.5\n" in text
+    assert 'homestats_disk_used_bytes{mount="/"} 400.0' in text
+    assert 'homestats_temp_celsius{label="CPU \\"pkg\\""} 44.0' in text
+    assert text.count("# TYPE homestats_disk_used_pct") == 1
+    assert text.endswith("\n")
+
+
+def test_to_influx_escapes_tags():
+    lines = to_influx(REPORT).splitlines()
+    assert "homestats_cpu_pct,host=ha\\ box value=12.5" in lines
+    assert "homestats_disk_free_bytes,host=ha\\ box,mount=/ value=600.0" in lines
+    assert "homestats_extra,host=ha\\ box,label=Power\\,\\ W\\ (W) value=230.0" in lines
+
+
+def capture_server(status=200):
+    seen = []
+
+    async def handler(request):
+        seen.append({
+            "method": request.method,
+            "path": request.path,
+            "query": dict(request.query),
+            "auth": request.headers.get("Authorization"),
+            "type": request.headers.get("Content-Type"),
+            "body": await request.text(),
+        })
+        return web.Response(status=status, text="nope" if status >= 300 else "")
+
+    app = web.Application()
+    app.router.add_route("*", "/{tail:.*}", handler)
+    return app, seen
+
+
+def run_capture(target, url_suffix, token, status=200):
+    app, seen = capture_server(status)
+
+    async def drive():
+        runner = web.AppRunner(app)
+        await runner.setup()
+        site = web.TCPSite(runner, "127.0.0.1", 0)
+        await site.start()
+        port = site._server.sockets[0].getsockname()[1]
+        try:
+            async with aiohttp.ClientSession() as session:
+                await push_target(
+                    session, target, f"http://127.0.0.1:{port}{url_suffix}", token, REPORT
+                )
+        finally:
+            await runner.cleanup()
+
+    asyncio.run(drive())
+    return seen
+
+
+def test_push_pushgateway():
+    [req] = run_capture("pushgateway", "/", "")
+    assert req["method"] == "PUT"
+    assert req["path"] == "/metrics/job/homestats/instance/ha box"
+    assert req["auth"] is None
+    assert "homestats_cpu_pct 12.5" in req["body"]
+
+
+def test_push_influxdb_keeps_query_and_uses_token_scheme():
+    [req] = run_capture("influxdb", "/api/v2/write?org=o&bucket=b", "secret")
+    assert req["method"] == "POST" and req["path"] == "/api/v2/write"
+    assert req["query"] == {"org": "o", "bucket": "b"}
+    assert req["auth"] == "Token secret"
+    assert "homestats_cpu_pct,host=ha\\ box value=12.5" in req["body"]
+
+
+def test_push_webhook_json():
+    [req] = run_capture("webhook", "/hook", "abc")
+    assert req["method"] == "POST" and req["path"] == "/hook"
+    assert req["auth"] == "Bearer abc"
+    assert req["type"].startswith("application/json")
+    assert json.loads(req["body"]) == REPORT
+
+
+def test_push_target_errors():
+    with pytest.raises(Unauthorized):
+        run_capture("webhook", "/", "x", status=401)
+    with pytest.raises(ApiError, match="HTTP 500"):
+        run_capture("influxdb", "/write", "", status=500)
+    with pytest.raises(ValueError):
+        run_capture("nope", "/", "")
+
+
+def test_push_target_homestats_uses_agent_report():
+    data = run_with_server(
+        lambda s, base: push_target(s, "homestats", base, "agentgood", {"hostname": "ha"}),
+        mode="auth",
+    )
+    assert data is None

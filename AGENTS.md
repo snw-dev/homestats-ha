@@ -1,0 +1,28 @@
+# AGENTS.md: homestats-ha (Home Assistant custom integration, HACS)
+
+Public HACS integration (GitHub `snw-dev/homestats-ha`). Home Assistant pushes its own hardware stats
+(CPU, memory, disks, temps, extra sensors) to a chosen **target**: the HomeStats Go collector
+(`C:\claude\android\HomeStats\collector`), a Prometheus Pushgateway, InfluxDB or a JSON webhook.
+Only the HomeStats target also pulls collector metrics back as sensors. The owner uses it with their own
+collector and token; the public release must work for other people's endpoints, with **no token**
+and no hard-coded home URLs/IPs.
+
+## Layout
+- `custom_components/homestats/client.py`: HA-free wire code (fetch, push_target, Prometheus/Influx
+  formatters). Keep it free of HA imports so tests can load it standalone.
+- `config_flow.py` (target, URL, optional token, then sensor picker), `pusher.py` (builds the report),
+  `coordinator.py` + `sensor.py` (HomeStats pull only), `strings.json` = `translations/en.json` (keep identical).
+- Entries made before 1.4 have no `target` key, which means HomeStats. Don't break that.
+
+## Test
+- `python -m pytest -q tests` (needs `aiohttp`, `pytest`; runs locally, no HA install needed).
+- The config flow and HA glue aren't unit tested (no HA locally): check them by installing on a real HA.
+
+## Release
+- Bump `version` in `manifest.json`; HACS picks up GitHub releases (tag `vX.Y.Z`).
+
+## Git workflow
+Branch -> commit (short plain message, no AI attribution) -> push -> `gh pr create --reviewer snw-dev`
+(drop the reviewer if it fails) -> comment `Seen` -> `gh pr merge --squash --delete-branch` -> `git checkout main; git pull`.
+Identity `Snw Labs <20507410+snw-dev@users.noreply.github.com>`. Never add push/PR/schedule Actions triggers.
+Keep replies short; the owner is quota-limited.

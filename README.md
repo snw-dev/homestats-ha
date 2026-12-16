@@ -4,17 +4,19 @@
 ![GitHub Release](https://img.shields.io/github/v/release/snw-dev/homestats-ha?style=for-the-badge)
 ![Maintenance](https://img.shields.io/maintenance/yes/2026?style=for-the-badge)
 
-This Home Assistant custom component shows the metrics collected by the
-[HomeStats](https://github.com/snw-dev/HomeStats) collector as sensors. It
-polls the collector's generic metrics endpoint (`GET /api/v1/metrics`) and
-creates one sensor per metric series — for example server CPU and memory,
-disk usage per mount, temperatures, and one sensor per container. Units and
-gauge/counter behaviour come from the collector's metric definitions.
+This Home Assistant custom component sends Home Assistant's own hardware
+stats (CPU, memory, disks, temperatures and any other numeric sensors you
+pick) to a target of your choice on a fixed interval:
 
-**NOTE:** Home Assistant must be able to reach your HomeStats collector
-(LAN only by default), and you need an API token created in the HomeStats
-app. Tokens are never shown again after creation, so make a new one for
-Home Assistant.
+| Target | What it is for |
+|---|---|
+| **HomeStats collector** | the [HomeStats](https://github.com/snw-dev/HomeStats) app. Home Assistant shows up as a live agent, and the collector's own metrics come back as sensors |
+| **Prometheus Pushgateway** | Prometheus scrapes the Pushgateway; graph it in Grafana |
+| **InfluxDB** | line protocol straight into InfluxDB (v1 or v2); graph it in Grafana |
+| **Webhook (JSON)** | any endpoint that accepts a JSON POST (Node-RED, n8n, your own API) |
+
+The token is optional for every target. Leave it blank if the target needs
+no authentication.
 
 ## Installation
 
@@ -43,20 +45,67 @@ After you have installed the custom component (see above):
 1. Goto the `Configuration` -> `Integrations` page.
 2. On the bottom right of the page, click on the `+ Add Integration` sign to add an integration.
 3. Search for `HomeStats`. (If you don't see it, try refreshing your browser page to reload the cache.)
-4. Enter the collector URL (for example `http://192.168.0.2:8095`) and your API token, then submit.
+4. Pick a target, enter its URL and (optionally) a token, then submit.
+5. Pick the sensors to send.
+
+The integration sends a test report when you submit, so a wrong URL or
+token is caught straight away.
+
+### Target URLs and data formats
+
+**HomeStats collector**: the base URL, e.g. `http://192.168.1.10:8095`.
+Reports go to `POST /api/v1/agent/report`, and metrics are pulled from
+`GET /api/v1/metrics`. If the collector uses auth, the token is sent as
+`Authorization: Bearer <token>`.
+
+**Prometheus Pushgateway**: the base URL, e.g. `http://pushgateway:9091`.
+Each report replaces the group `job="homestats", instance="<HA location name>"`
+(`PUT /metrics/job/homestats/instance/<name>`). Metrics are gauges:
+`homestats_cpu_pct`, `homestats_mem_used_pct`, `homestats_uptime_seconds`,
+`homestats_disk_used_pct{mount}`, `homestats_disk_used_bytes{mount}`,
+`homestats_disk_free_bytes{mount}`, `homestats_temp_celsius{label}` and
+`homestats_extra{label}`. Add the Pushgateway to Prometheus with
+`honor_labels: true`:
+
+```yaml
+scrape_configs:
+  - job_name: pushgateway
+    honor_labels: true
+    static_configs:
+      - targets: ['pushgateway:9091']
+```
+
+**InfluxDB**: the full write URL, including database or bucket:
+- v2: `http://influx:8086/api/v2/write?org=home&bucket=homestats` with an API token
+- v1: `http://influx:8086/write?db=homestats` (token optional; 1.8+ accepts `user:password` as the token)
+
+The token is sent as `Authorization: Token <token>`. Points use the same
+names as above as measurements, with a `host` tag (plus `mount` or `label`)
+and a single `value` field. InfluxDB adds the timestamp.
+
+**Webhook**: any URL. The JSON body is the report itself:
+
+```json
+{"hostname": "Home", "os": "Home Assistant 2026.12.0", "arch": "x86_64",
+ "agent_version": "homestats-ha", "uptime_seconds": 3600, "cpu_pct": 12.5,
+ "mem_used_pct": 48.0,
+ "disks": [{"mount": "/", "used_pct": 40.1, "used": 12345, "free": 67890}],
+ "temps": [{"label": "Processor temperature", "value": 44.0}],
+ "extras": [{"label": "Power (W)", "value": 230.0}]}
+```
+
+If you set a token, it is sent as `Authorization: Bearer <token>`.
 
 To change the metric name filter (e.g. `server` to export only `server.*`
 metrics) or the poll interval, open the integration and click `Configure`.
 Saved options are used as defaults, falling back to the original
 configuration for settings that have not been changed.
 
-### Reporting Home Assistant's hardware back to HomeStats
+### Choosing sensors
 
-Setup has an optional second step: Home Assistant can post its own hardware
-stats to the collector, so the machine running Home Assistant appears as a
-live agent in the HomeStats app (this also acts as an alive ping). Nothing
-extra to log in — it uses the same API token. To allow it, create the token
-with the agent scope on the collector machine:
+For the HomeStats collector the sensor step is optional (leave it empty to
+only pull metrics). For the other targets, pick at least one sensor. If the
+collector uses tokens, the token needs agent scope to accept reports:
 
 ```
 homestats token create -name homeassistant -scope read,agent
@@ -89,8 +138,9 @@ sensors (forwarded as `agent.custom` with the unit kept in the label). Each
 report is sent to the collector on the same poll interval; unselected
 sensors are simply left out. Pick no sensors and pushing stays off.
 
-If the collector rejects the token, the integration shows a reauth prompt
-instead of failing silently; enter a new token there.
+If the HomeStats collector rejects the token, the integration shows a
+reauth prompt instead of failing silently; enter a new token there. For other
+targets, a rejected push is logged once as an error.
 
 ## Troubleshooting
 
@@ -109,9 +159,10 @@ Go to Settings → System → Logs, select the 'Home Assistant Core' log provide
 
 ## Notes
 
-1. The integration polls the collector at the configured interval (default 30 seconds, minimum 5).
-2. Every metric series (metric name + entity) becomes a sensor under a single **HomeStats** device; new series appear automatically.
-3. All feature requests, issues and questions are welcome via the project repository on GitHub.
+1. Reports (and HomeStats polling) run at the configured interval (default 30 seconds, minimum 5).
+2. HomeStats target only: every collector metric series (metric name + entity) becomes a sensor under a single **HomeStats** device; new series appear automatically.
+3. Add the integration more than once to send to several targets.
+4. All feature requests, issues and questions are welcome via the project repository on GitHub.
 
 ## Release Notes
 

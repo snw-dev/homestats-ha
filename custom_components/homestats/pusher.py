@@ -1,8 +1,8 @@
-"""Reports Home Assistant's own hardware back to the collector.
+"""Pushes Home Assistant's own hardware stats to the configured target.
 
-Uses POST /api/v1/agent/report (the same contract the Go agents use), so
-each report also refreshes the agent's last_seen: Home Assistant shows up
-as a live agent in HomeStats.
+For the HomeStats collector this is POST /api/v1/agent/report (the same
+contract the Go agents use), so Home Assistant shows up as a live agent.
+Other targets get the same report in their own format (see client.push_target).
 """
 from __future__ import annotations
 
@@ -17,12 +17,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_track_time_interval
 
-from .client import ApiError, Unauthorized, Unreachable, push_report
+from .client import TARGET_HOMESTATS, ApiError, Unauthorized, Unreachable, push_target
 from .const import (
     CONF_CPU_ENTITY,
     CONF_DISK_ENTITIES,
     CONF_MEM_ENTITY,
     CONF_SCAN_INTERVAL,
+    CONF_TARGET,
     CONF_TEMPERATURE_ENTITIES,
     CONF_EXTRA_ENTITIES,
     DEFAULT_SCAN_INTERVAL,
@@ -168,25 +169,26 @@ async def async_start_pusher(hass: HomeAssistant, entry: ConfigEntry) -> None:
     ):
         return
     base_url = entry.data["url"]
-    token = entry.data["token"]
+    token = entry.data.get("token", "")
+    target = entry.data.get(CONF_TARGET, TARGET_HOMESTATS)
     started = time.time()
     warned: set[str] = set()
 
     async def _report(_now=None) -> None:
         payload = build_payload(hass, entry, started)
         try:
-            await push_report(
-                async_get_clientsession(hass), base_url, token, payload
+            await push_target(
+                async_get_clientsession(hass), target, base_url, token, payload
             )
             warned.clear()
         except Unauthorized as err:
             if "auth" not in warned:
                 warned.add("auth")
-                _LOGGER.error("HomeStats push rejected (check token scope): %s", err)
+                _LOGGER.error("HomeStats push to %s rejected (check the token): %s", target, err)
         except (Unreachable, ApiError) as err:
             if "conn" not in warned:
                 warned.add("conn")
-                _LOGGER.warning("HomeStats push failed: %s", err)
+                _LOGGER.warning("HomeStats push to %s failed: %s", target, err)
 
     interval = entry.options.get(
         CONF_SCAN_INTERVAL, entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
