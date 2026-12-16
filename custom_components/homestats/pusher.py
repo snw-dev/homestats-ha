@@ -122,6 +122,11 @@ def build_payload(hass: HomeAssistant, entry: ConfigEntry, started: float) -> di
             key = "free" if "free" in low else "used" if "use" in low else None
             if key:
                 entry_disk[key] = int(val * _UNIT_TO_BYTES[unit])
+    for fields in by_mount.values():
+        if "used_pct" not in fields and "used" in fields and "free" in fields:
+            total = fields["used"] + fields["free"]
+            if total:
+                fields["used_pct"] = round(100.0 * fields["used"] / total, 1)
     disks = [
         {"mount": mount, **fields}
         for mount, fields in by_mount.items()
