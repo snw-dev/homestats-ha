@@ -62,11 +62,19 @@ with the agent scope on the collector machine:
 homestats token create -name homeassistant -scope read,agent
 ```
 
+The preselected sensors normally come from the built-in **System Monitor**
+integration (Settings -> Devices & Services -> Add Integration ->
+System Monitor). Its entities are **disabled by default** — open System
+Monitor, select the entities you want (processor, memory, disk,
+temperatures) and enable them, otherwise they will not appear in the
+pickers and nothing gets reported.
+
 In setup (or `Configure`), pick the sensors to report: a CPU percent sensor,
 a memory-used-percent sensor, any number of temperature sensors and
-disk-used-percent sensors. Each report is sent to the collector on the same
-poll interval; anything numeric works, and unselected sensors are simply
-left out. Pick no sensors and pushing stays off.
+disk-used-percent sensors, plus any other numeric entities under Extra
+sensors (forwarded as `agent.custom` with the unit kept in the label). Each
+report is sent to the collector on the same poll interval; unselected
+sensors are simply left out. Pick no sensors and pushing stays off.
 
 If the collector rejects the token, the integration shows a reauth prompt
 instead of failing silently; enter a new token there.

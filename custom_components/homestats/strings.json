@@ -12,7 +12,7 @@
       },
       "report": {
         "title": "Report hardware to HomeStats",
-        "description": "Home Assistant reports its own hardware to the collector, so it appears as a live agent in HomeStats. Common sensors are preselected - adjust or just Submit. Add anything else you want forwarded under Extra sensors. This needs a token with agent scope: create it with `homestats token create -name homeassistant -scope read,agent`.",
+        "description": "Home Assistant reports its own hardware to the collector, so it appears as a live agent in HomeStats. Common sensors are preselected - adjust or just Submit. System Monitor's own sensors are disabled by default, so enable the ones you need first. Add anything else you want forwarded under Extra sensors. This needs a token with agent scope: create it with `homestats token create -name homeassistant -scope read,agent`.",
         "data": {
           "cpu_entity": "CPU usage sensor (%)",
           "mem_entity": "Memory used sensor (%)",
