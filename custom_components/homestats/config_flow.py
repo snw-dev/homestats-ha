@@ -41,40 +41,43 @@ def _multi_any() -> selector.EntitySelector:
 
 
 def _guess_sensors(hass) -> dict:
-    """Best-guess System Monitor style entities to preselect."""
+    """Best-guess System Monitor style entities to preselect.
+
+    Matches on entity id *or* friendly name so it works across HA versions
+    (System Monitor entities are `sensor.system_monitor_processor_use` in
+    recent HA, plain `sensor.processor_use` in older ones).
+    """
+
+    def haystack(state) -> str:
+        return (state.entity_id + " " + (state.attributes.get("friendly_name") or "")).lower()
 
     def pct(state) -> bool:
         return (state.attributes.get("unit_of_measurement") or "") == "%"
 
-    sensors = hass.states.async_all(["sensor"])
-    ids = {s.entity_id for s in sensors}
-
-    cpu = next(
-        (
-            e
-            for e in ("sensor.processor_use", "sensor.cpu_usage", "sensor.processor_load")
-            if e in ids
-        ),
-        next((s.entity_id for s in sensors if "cpu" in s.entity_id.lower() and pct(s)), ""),
-    )
-    mem = next(
-        (
-            e
-            for e in ("sensor.memory_use_percent", "sensor.ram_used", "sensor.memory_used_percent")
-            if e in ids
-        ),
-        next((s.entity_id for s in sensors if "mem" in s.entity_id.lower() and pct(s)), ""),
-    )
-    disks = [
-        s.entity_id
-        for s in sensors
-        if "disk" in s.entity_id.lower() and pct(s)
+    # Our own pulled metrics describe remote machines, never HA's own box.
+    sensors = [
+        s
+        for s in hass.states.async_all(["sensor"])
+        if not s.entity_id.startswith(f"sensor.{DOMAIN}_")
     ]
+
+    def first(*words: str) -> str:
+        return next(
+            (
+                s.entity_id
+                for s in sensors
+                if pct(s) and any(w in haystack(s) for w in words)
+            ),
+            "",
+        )
+
+    cpu = first("cpu", "processor")
+    mem = first("mem", "ram")
+    disks = [s.entity_id for s in sensors if pct(s) and "disk" in haystack(s)]
     temps = [
         s.entity_id
         for s in sensors
-        if s.attributes.get("device_class") == "temperature"
-        or "temp" in s.entity_id.lower()
+        if s.attributes.get("device_class") == "temperature" or "temp" in haystack(s)
     ]
     return {
         CONF_CPU_ENTITY: cpu,

@@ -70,10 +70,12 @@ are **disabled by default** — enable exactly the percent-based ones:
 
 | Enable (entity) | Why |
 |---|---|
-| **Processor use** (`sensor.processor_use`) | CPU % |
-| **Memory usage** (`sensor.memory_usage`) | RAM % — *not* "Memory use", that's MB |
-| **Disk usage /** (`sensor.disk_usage_...`) | disk used % — *not* "Disk use"/"Disk free", those are MB |
-| **Processor temperature** (`sensor.processor_temperature`) | CPU temp |
+| **Processor use** (`sensor.system_monitor_processor_use`) | CPU % |
+| **Memory usage** (`sensor.system_monitor_memory_usage`) | RAM % — *not* "Memory use", that's MB |
+| **Disk usage /** (`sensor.system_monitor_disk_usage`) | disk used % — *not* "Disk use"/"Disk free", those are MB |
+| **Processor temperature** (`sensor.system_monitor_processor_temperature`) | CPU temp |
+
+(Older HA versions name these without the `system_monitor_` prefix.)
 
 Left disabled, they will not appear in the pickers and nothing gets
 reported. Ignore System Monitor's other entities (load, pressure, swap,
