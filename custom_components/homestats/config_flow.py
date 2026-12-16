@@ -82,7 +82,15 @@ def _guess_sensors(hass) -> dict:
 
     cpu = first("cpu", "processor")
     mem = first("mem", "memory", "ram")
-    disks = [s.entity_id for s in sensors if usable(s) and has("disk", s)]
+    # Disk pickers take % usage plus used/free data-size sensors.
+    data_units = {"B", "KiB", "MiB", "GiB", "TiB", "kB", "MB", "GB", "TB"}
+    disks = [
+        s.entity_id
+        for s in sensors
+        if has("disk", s)
+        and not any(has(w, s) for w in ("pressure", "load"))
+        and (pct(s) or (s.attributes.get("unit_of_measurement") or "") in data_units)
+    ]
     temps = [
         s.entity_id
         for s in sensors
