@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import platform
+import re
 import time
 from datetime import timedelta
 
@@ -87,6 +88,25 @@ def _disk_mount(label: str) -> str:
     return label
 
 
+def _disk_kind(label: str) -> str | None:
+    """"used" or "free" from the words before the mount ("Disk free /media")."""
+    mount = _disk_mount(label)
+    head = label[: label.rfind(mount)] if mount != label else label
+    words = set(re.findall(r"[a-z]+", head.lower()))
+    if "free" in words:
+        return "free"
+    if words & {"use", "used", "usage"}:
+        return "used"
+    return None
+
+
+def _celsius(value: float, unit: str) -> float:
+    """Temperature in °C; Fahrenheit sensors are converted."""
+    if unit in ("°F", "℉", "F"):
+        return round((value - 32) * 5 / 9, 1)
+    return value
+
+
 def display_name(hass: HomeAssistant) -> str:
     """Name shown for this machine on the target.
 
@@ -131,8 +151,7 @@ def build_payload(hass: HomeAssistant, entry: ConfigEntry, started: float) -> di
         if unit == "%":
             entry_disk["used_pct"] = val
         elif unit in _UNIT_TO_BYTES:
-            low = label.lower()
-            key = "free" if "free" in low else "used" if "use" in low else None
+            key = _disk_kind(label)
             if key:
                 entry_disk[key] = int(val * _UNIT_TO_BYTES[unit])
     for fields in by_mount.values():
@@ -151,7 +170,9 @@ def build_payload(hass: HomeAssistant, entry: ConfigEntry, started: float) -> di
     for ent in opt(CONF_TEMPERATURE_ENTITIES) or []:
         val = _num(hass, ent)
         if val is not None:
-            temps.append({"label": _label(hass, ent), "value": val})
+            state = hass.states.get(ent)
+            unit = (state.attributes.get("unit_of_measurement") or "") if state else ""
+            temps.append({"label": _label(hass, ent), "value": _celsius(val, unit)})
     if temps:
         payload["temps"] = temps
     extras = []
