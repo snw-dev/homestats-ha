@@ -64,10 +64,20 @@ homestats token create -name homeassistant -scope read,agent
 
 The preselected sensors normally come from the built-in **System Monitor**
 integration (Settings -> Devices & Services -> Add Integration ->
-System Monitor). Its entities are **disabled by default** — open System
-Monitor, select the entities you want (processor, memory, disk,
-temperatures) and enable them, otherwise they will not appear in the
-pickers and nothing gets reported.
+System Monitor). Add these types in its Configure dialog: Processor,
+Memory, File System Disk Point (mount `/`) and Temperature. Its entities
+are **disabled by default** — enable exactly the percent-based ones:
+
+| Enable (entity) | Why |
+|---|---|
+| **Processor use** (`sensor.processor_use`) | CPU % |
+| **Memory usage** (`sensor.memory_usage`) | RAM % — *not* "Memory use", that's MB |
+| **Disk usage /** (`sensor.disk_usage_...`) | disk used % — *not* "Disk use"/"Disk free", those are MB |
+| **Processor temperature** (`sensor.processor_temperature`) | CPU temp |
+
+Left disabled, they will not appear in the pickers and nothing gets
+reported. Ignore System Monitor's other entities (load, pressure, swap,
+IPv4, network, packets) — HomeStats does not use them.
 
 In setup (or `Configure`), pick the sensors to report: a CPU percent sensor,
 a memory-used-percent sensor, any number of temperature sensors and
