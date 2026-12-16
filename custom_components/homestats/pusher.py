@@ -122,20 +122,27 @@ def display_name(hass: HomeAssistant) -> str:
 
 
 def _boot_time(hass: HomeAssistant) -> float | None:
-    """Machine boot time from System Monitor's "Last boot" sensor, if any."""
+    """Machine boot time from System Monitor's "Last boot" sensor, if any.
+
+    System Monitor's own sensor wins over other devices' last-boot sensors;
+    unavailable or unparsable states are skipped.
+    """
     all_states = getattr(hass.states, "async_all", None)
     if all_states is None:
         return None
-    for state in all_states("sensor"):
-        if (
-            "last_boot" in state.entity_id
-            # "timestamp" in older HA, "uptime" in newer releases
-            and state.attributes.get("device_class") in ("timestamp", "uptime")
-        ):
-            try:
-                return datetime.fromisoformat(state.state).timestamp()
-            except (TypeError, ValueError):
-                return None
+    candidates = [
+        state
+        for state in all_states("sensor")
+        if "last_boot" in state.entity_id
+        # "timestamp" in older HA, "uptime" in newer releases
+        and state.attributes.get("device_class") in ("timestamp", "uptime")
+    ]
+    candidates.sort(key=lambda st: not st.entity_id.startswith("sensor.system_monitor_"))
+    for state in candidates:
+        try:
+            return datetime.fromisoformat(state.state).timestamp()
+        except (TypeError, ValueError):
+            continue
     return None
 
 

@@ -120,3 +120,19 @@ def test_no_last_boot_or_ip_falls_back():
     payload = pusher.build_payload(hass, entry(), time.time() - 100)
     assert "ip" not in payload
     assert 99 <= payload["uptime_seconds"] <= 101
+
+
+def test_system_monitor_boot_wins_and_bad_states_are_skipped():
+    def boot(eid, value):
+        st = State(value, eid)
+        st.entity_id = eid
+        st.attributes["device_class"] = "timestamp"
+        return st
+
+    hass = Hass({})
+    hass.states.async_all = lambda domain=None: [
+        boot("sensor.esp_last_boot", "2026-12-16T00:00:00+00:00"),
+        boot("sensor.system_monitor_last_boot", "unavailable"),
+        boot("sensor.system_monitor_last_boot_2", "2026-11-06T01:07:35+00:00"),
+    ]
+    assert pusher._boot_time(hass) == 1793927255
