@@ -33,4 +33,4 @@ Keep replies short; the owner is quota-limited.
 - The HomeStats collector names the agent after the token, so a new token makes a new agent in HomeStats.
 - HA 2026.11+ has a built-in **Marketplace** (Settings → Marketplace) that replaces HACS; docs must lead with it, HACS only for older HA.
 - New Python code needs a full HA restart; "Quick reload" only reloads YAML.
-- It is a general tool for anyone (Prometheus/InfluxDB/webhook first); the HomeStats app is one optional target. README and setup strings must say so and stay in sync.
+- It is a general tool for anyone (Prometheus/InfluxDB/webhook first); the HomeStats app is one of the targets. README and setup strings must say so and stay in sync.
