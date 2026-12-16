@@ -204,7 +204,8 @@ async def async_start_pusher(hass: HomeAssistant, entry: ConfigEntry) -> None:
     base_url = entry.data["url"]
     token = entry.data.get("token", "")
     target = entry.data.get(CONF_TARGET, TARGET_HOMESTATS)
-    started = time.time()
+    # Uptime counts from the first setup since HA started, not from reloads.
+    started = hass.data.setdefault(DOMAIN, {}).setdefault("started", time.time())
     warned: set[str] = set()
 
     async def _report(_now=None) -> None:
@@ -231,4 +232,4 @@ async def async_start_pusher(hass: HomeAssistant, entry: ConfigEntry) -> None:
             hass, _report, timedelta(seconds=int(interval)), name=DOMAIN
         )
     )
-    hass.async_create_task(_report())
+    entry.async_create_background_task(hass, _report(), f"{DOMAIN} first report")

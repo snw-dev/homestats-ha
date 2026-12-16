@@ -276,7 +276,14 @@ class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
                         CONF_EXTRA_ENTITIES: user_input.get(CONF_EXTRA_ENTITIES) or [],
                     },
                 )
-        guess = _guess_sensors(self.hass)
+        # Re-show what the user picked (or cleared) after an error.
+        guess = _guess_sensors(self.hass) if user_input is None else {
+            CONF_CPU_ENTITY: user_input.get(CONF_CPU_ENTITY) or "",
+            CONF_MEM_ENTITY: user_input.get(CONF_MEM_ENTITY) or "",
+            CONF_TEMPERATURE_ENTITIES: user_input.get(CONF_TEMPERATURE_ENTITIES) or [],
+            CONF_DISK_ENTITIES: user_input.get(CONF_DISK_ENTITIES) or [],
+            CONF_EXTRA_ENTITIES: user_input.get(CONF_EXTRA_ENTITIES) or [],
+        }
         return self.async_show_form(
             step_id="report",
             data_schema=vol.Schema(
@@ -294,7 +301,9 @@ class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
                     vol.Optional(
                         CONF_DISK_ENTITIES, default=guess[CONF_DISK_ENTITIES]
                     ): _sensor_multi(),
-                    vol.Optional(CONF_EXTRA_ENTITIES, default=[]): _multi_any(),
+                    vol.Optional(
+                        CONF_EXTRA_ENTITIES, default=guess.get(CONF_EXTRA_ENTITIES, [])
+                    ): _multi_any(),
                 }
             ),
             errors=errors,
@@ -305,12 +314,10 @@ class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
     def async_get_options_flow(
         config_entry: ConfigEntry,
     ) -> "HomestatsOptionsFlow":
-        return HomestatsOptionsFlow(config_entry)
+        return HomestatsOptionsFlow()
 
 
 class HomestatsOptionsFlow(OptionsFlow):
-    def __init__(self, entry: ConfigEntry) -> None:
-        self._entry = entry
 
     async def async_step_init(
         self, user_input: dict | None = None
@@ -320,7 +327,8 @@ class HomestatsOptionsFlow(OptionsFlow):
         return self.async_show_form(step_id="init", data_schema=self._schema())
 
     def _cur(self, key: str, fallback):
-        return self._entry.options.get(key, self._entry.data.get(key, fallback))
+        entry = self.config_entry
+        return entry.options.get(key, entry.data.get(key, fallback))
 
     def _schema(self) -> vol.Schema:
         return vol.Schema(

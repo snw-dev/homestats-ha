@@ -18,7 +18,9 @@ and no hard-coded home URLs/IPs.
 
 ## Test
 - `python -m pytest -q tests` (needs `aiohttp`, `pytest`; runs locally, no HA install needed).
+- `tests/test_pusher.py` tests `build_payload` with stubbed `homeassistant` modules.
 - The config flow and HA glue aren't unit tested (no HA locally): check them by installing on a real HA.
+- Minimum HA is 2024.12 (`hacs.json`): the options flow uses the built-in `self.config_entry`.
 
 ## Release
 - Bump `version` in `manifest.json`; the Marketplace/HACS pick up GitHub releases (tag `vX.Y.Z`).
