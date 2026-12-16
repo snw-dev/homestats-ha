@@ -182,7 +182,7 @@ class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
             step_id="user",
             data_schema=vol.Schema(
                 {
-                    vol.Required(CONF_TARGET, default=TARGET_HOMESTATS): TARGET_SELECTOR,
+                    vol.Required(CONF_TARGET): TARGET_SELECTOR,
                     vol.Required("url"): str,
                     vol.Optional("token", default=""): str,
                     vol.Optional(
