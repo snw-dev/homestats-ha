@@ -12,6 +12,7 @@ import time
 from datetime import timedelta
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import __version__ as HA_VERSION
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_track_time_interval
@@ -89,7 +90,7 @@ def build_payload(hass: HomeAssistant, entry: ConfigEntry, started: float) -> di
 
     payload: dict = {
         "hostname": hass.config.location_name or "home-assistant",
-        "os": f"Home Assistant {hass.config.version}",
+        "os": f"Home Assistant {HA_VERSION}",
         "arch": platform.machine(),
         "agent_version": "homestats-ha",
         "uptime_seconds": max(0, int(time.time() - started)),
