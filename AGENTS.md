@@ -3,15 +3,16 @@
 Public HACS integration (GitHub `snw-dev/homestats-ha`). Home Assistant pushes its own hardware stats
 (CPU, memory, disks, temps, extra sensors) to a chosen **target**: the HomeStats Go collector
 (`C:\claude\android\HomeStats\collector`), a Prometheus Pushgateway, InfluxDB or a JSON webhook.
-Only the HomeStats target also pulls collector metrics back as sensors. The owner uses it with their own
+**Push only: never pull collector data back into HA as sensors** (1.4 did, and flooded the owner's HA
+with hundreds of collector sensors; 1.5 removed it and deletes those leftovers on setup). The owner uses it with their own
 collector and token; the public release must work for other people's endpoints, with **no token**
 and no hard-coded home URLs/IPs.
 
 ## Layout
-- `custom_components/homestats/client.py`: HA-free wire code (fetch, push_target, Prometheus/Influx
+- `custom_components/homestats/client.py`: HA-free wire code (push_target, Prometheus/Influx
   formatters). Keep it free of HA imports so tests can load it standalone.
 - `config_flow.py` (target, URL, optional token, then sensor picker), `pusher.py` (builds the report),
-  `coordinator.py` + `sensor.py` (HomeStats pull only), `strings.json` = `translations/en.json` (keep identical).
+  `strings.json` = `translations/en.json` (keep identical).
 - `brand/icon.png` (256) + `icon@2x.png` (512): integration icon, drawn from the HomeStats app launcher art (HA 2026.3+ reads local brand images).
 - Entries made before 1.4 have no `target` key, which means HomeStats. Don't break that.
 
@@ -27,3 +28,6 @@ Branch -> commit (short plain message, no AI attribution) -> push -> `gh pr crea
 (drop the reviewer if it fails) -> comment `Seen` -> `gh pr merge --squash --delete-branch` -> `git checkout main; git pull`.
 Identity `Snw Labs <20507410+snw-dev@users.noreply.github.com>`. Never add push/PR/schedule Actions triggers.
 Keep replies short; the owner is quota-limited.
+
+## Gotchas
+- The HomeStats collector names the agent after the token, so a new token makes a new agent in HomeStats.

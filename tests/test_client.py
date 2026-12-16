@@ -1,4 +1,4 @@
-"""Tests for the HomeStats API client against a local fake collector."""
+"""Tests for the push client against local fake targets."""
 from __future__ import annotations
 
 import asyncio
@@ -23,14 +23,10 @@ sys.modules["hs_client"] = _mod  # dataclass processing needs this
 _spec.loader.exec_module(_mod)
 
 ApiError = _mod.ApiError
-Sample = _mod.Sample
 Unauthorized = _mod.Unauthorized
 Unreachable = _mod.Unreachable
-fetch_latest = _mod.fetch_latest
 push_report = _mod.push_report
-human_name = _mod.human_name
-map_unit = _mod.map_unit
-state_class_for = _mod.state_class_for
+push_target = _mod.push_target
 
 ITEMS = [
     {"name": "server.cpu.usage", "unit": "percent", "kind": "gauge",
@@ -116,35 +112,19 @@ def run_with_server(coro_fn, mode="ok"):
     return asyncio.run(drive())
 
 
-def test_fetch_latest_pages_through_all_series():
-    samples = run_with_server(
-        lambda s, base: fetch_latest(s, base, "good", page_size=2)
-    )
-    assert [s.name for s in samples] == [i["name"] for i in ITEMS]
-    assert samples[0] == Sample("server.cpu.usage", "percent", "gauge", "system", 1700000000, 12.5)
-    assert samples[1].key == "homestats.speedtest.runs|"
 
 
-def test_name_filter_sent_as_query():
-    samples = run_with_server(
-        lambda s, base: fetch_latest(s, base, "good", name_filter="server")
-    )
-    assert len(samples) == 1 and samples[0].name == "server.cpu.usage"
 
 
-def test_bad_token_raises_unauthorized():
-    with pytest.raises(Unauthorized):
-        run_with_server(lambda s, base: fetch_latest(s, base, "wrong"), mode="auth")
 
 
-def test_error_envelope_raises_api_error():
-    with pytest.raises(ApiError, match="db went bang"):
-        run_with_server(lambda s, base: fetch_latest(s, base, "good"), mode="error")
 
 
 def test_unreachable_host():
     with pytest.raises(Unreachable):
-        run_with_server(lambda s, _: fetch_latest(s, "http://127.0.0.1:1", "good", timeout_s=2))
+        run_with_server(
+            lambda s, _: push_target(s, "webhook", "http://127.0.0.1:1", "", {}, timeout_s=2)
+        )
 
 
 def test_push_report_ok():
@@ -173,25 +153,12 @@ def test_push_report_error_envelope():
         )
 
 
-def test_map_unit():
-    assert map_unit("percent") == (None, "%")
-    assert map_unit("bytes") == ("data", "B")
-    assert map_unit("celsius") == ("temperature", "°C")
-    assert map_unit("count") == (None, None)
-    assert map_unit("mbit_s") == (None, "mbit_s")
-    assert map_unit("") == (None, None)
 
 
-def test_state_class_and_human_name():
-    assert state_class_for("counter") == "total"
-    assert state_class_for("gauge") == "measurement"
-    assert human_name("server.cpu.usage", "system") == "Server Cpu Usage System"
-    assert human_name("homestats.db.size_bytes", "") == "Homestats Db Size Bytes"
 
 
 # --- push targets -----------------------------------------------------------
 
-push_target = _mod.push_target
 to_prometheus = _mod.to_prometheus
 to_influx = _mod.to_influx
 auth_headers = _mod.auth_headers

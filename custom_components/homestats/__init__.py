@@ -1,34 +1,29 @@
 """HomeStats integration: pushes Home Assistant's hardware stats to a target.
 
-With the HomeStats collector as target it also pulls the collector's metrics
-back as sensors; other targets (Pushgateway, InfluxDB, webhook) are push-only.
+Push only: Home Assistant -> HomeStats collector, Pushgateway, InfluxDB or a
+webhook. Nothing is pulled back into Home Assistant.
 """
 from __future__ import annotations
 
-import logging
-
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 
-from .client import TARGET_HOMESTATS
-from .const import CONF_TARGET, DOMAIN
-from .coordinator import HomestatsCoordinator
 from .pusher import async_start_pusher
 
-PLATFORMS = ["sensor"]
-_LOGGER = logging.getLogger(__name__)
 
-
-def _pulls(entry: ConfigEntry) -> bool:
-    return entry.data.get(CONF_TARGET, TARGET_HOMESTATS) == TARGET_HOMESTATS
+def _remove_pulled_sensors(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Delete sensors/devices left by versions before 1.5 that pulled metrics."""
+    ent_reg = er.async_get(hass)
+    for ent in er.async_entries_for_config_entry(ent_reg, entry.entry_id):
+        ent_reg.async_remove(ent.entity_id)
+    dev_reg = dr.async_get(hass)
+    for dev in dr.async_entries_for_config_entry(dev_reg, entry.entry_id):
+        dev_reg.async_remove_device(dev.id)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    if _pulls(entry):
-        coordinator = HomestatsCoordinator(hass, entry)
-        await coordinator.async_config_entry_first_refresh()
-        entry.runtime_data = coordinator
-        await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    _remove_pulled_sensors(hass, entry)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     await async_start_pusher(hass, entry)
     return True
@@ -39,6 +34,4 @@ async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> Non
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    if not _pulls(entry):
-        return True
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    return True

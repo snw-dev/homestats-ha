@@ -10,10 +10,12 @@ pick) to a target of your choice on a fixed interval:
 
 | Target | What it is for |
 |---|---|
-| **HomeStats collector** | the [HomeStats](https://github.com/snw-dev/HomeStats) app. Home Assistant shows up as a live agent, and the collector's own metrics come back as sensors |
+| **HomeStats collector** | the [HomeStats](https://github.com/snw-dev/HomeStats) app; Home Assistant shows up as a live agent |
 | **Prometheus Pushgateway** | Prometheus scrapes the Pushgateway; graph it in Grafana |
 | **InfluxDB** | line protocol straight into InfluxDB (v1 or v2); graph it in Grafana |
 | **Webhook (JSON)** | any endpoint that accepts a JSON POST (Node-RED, n8n, your own API) |
+
+It only sends data. It doesn't create any sensors in Home Assistant.
 
 The token is optional for every target. Leave it blank if the target needs
 no authentication.
@@ -81,14 +83,13 @@ Go to **Settings → Devices & Services → Add Integration** and search for
 The System Monitor sensors from step 1 are preselected. Check them, add
 anything else you want under **Extra sensors**, and click Submit. Done.
 
-To change sensors, the interval or the metric filter later, open the
+To change the sensors or the interval later, open the
 integration and click **Configure**.
 
 ## Target URLs and data formats
 
 **HomeStats collector**: the base URL, e.g. `http://192.168.1.10:8095`.
-Reports go to `POST /api/v1/agent/report`, and metrics are pulled from
-`GET /api/v1/metrics`. If the collector uses auth, the token is sent as
+Reports go to `POST /api/v1/agent/report`. If the collector uses auth, the token is sent as
 `Authorization: Bearer <token>`.
 
 **Prometheus Pushgateway**: the base URL, e.g. `http://pushgateway:9091`.
@@ -136,24 +137,12 @@ configuration for settings that have not been changed.
 
 ## Choosing sensors
 
-For the HomeStats collector the sensor step is optional (leave it empty to
-only pull metrics). For the other targets, pick at least one sensor. If the
-collector uses tokens, the token needs agent scope to accept reports:
+Pick at least one sensor: a CPU % sensor, a memory-used % sensor, any
+temperature and disk sensors (usage %, used, free), plus any other numeric
+entities under **Extra sensors**. Each report holds the current values;
+unavailable sensors are left out.
 
-```
-homestats token create -name homeassistant -scope read,agent
-```
-
-In setup (or `Configure`), pick the sensors to report: a CPU percent sensor,
-a memory-used-percent sensor, any number of temperature sensors and
-disk-used-percent sensors, plus any other numeric entities under Extra
-sensors (forwarded as `agent.custom` with the unit kept in the label). Each
-report is sent to the collector on the same poll interval; unselected
-sensors are simply left out. Pick no sensors and pushing stays off.
-
-If the HomeStats collector rejects the token, the integration shows a
-reauth prompt instead of failing silently; enter a new token there. For other
-targets, a rejected push is logged once as an error.
+A rejected or failed push is logged once (see Troubleshooting).
 
 ## Troubleshooting
 
@@ -172,8 +161,8 @@ Go to Settings → System → Logs, select the 'Home Assistant Core' log provide
 
 ## Notes
 
-1. Reports (and HomeStats polling) run at the configured interval (default 30 seconds, minimum 5).
-2. HomeStats target only: every collector metric series (metric name + entity) becomes a sensor under a single **HomeStats** device; new series appear automatically.
+1. Reports are sent at the configured interval (default 30 seconds, minimum 5).
+2. Upgrading from a version before 1.5 deletes the sensors those versions pulled from the collector.
 3. Add the integration more than once to send to several targets.
 4. All feature requests, issues and questions are welcome via the project repository on GitHub.
 

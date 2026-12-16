@@ -17,8 +17,6 @@ from .client import (
     ApiError,
     Unauthorized,
     Unreachable,
-    fetch_latest,
-    push_report,
     push_target,
 )
 from .const import (
@@ -26,7 +24,6 @@ from .const import (
     CONF_DISK_ENTITIES,
     CONF_EXTRA_ENTITIES,
     CONF_MEM_ENTITY,
-    CONF_NAME_FILTER,
     CONF_SCAN_INTERVAL,
     CONF_TARGET,
     CONF_TEMPERATURE_ENTITIES,
@@ -127,17 +124,6 @@ def _guess_sensors(hass) -> dict:
 class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
-    async def _try_connect(self, url: str, token: str, name_filter: str) -> str | None:
-        try:
-            await fetch_latest(
-                async_get_clientsession(self.hass), url, token, name_filter, page_size=1
-            )
-        except Unauthorized:
-            return "invalid_auth"
-        except (Unreachable, ApiError):
-            return "cannot_connect"
-        return None
-
     async def _try_push(self, target: str, url: str, token: str) -> str | None:
         """Send one minimal test report to a push-only target."""
         payload = {
@@ -162,14 +148,10 @@ class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
             target = user_input.get(CONF_TARGET) or TARGET_HOMESTATS
             url = user_input["url"].strip().rstrip("/")
             token = (user_input.get("token") or "").strip()
-            name_filter = user_input.get(CONF_NAME_FILTER, "").strip()
             if not url.startswith(("http://", "https://")):
                 errors["url"] = "invalid_url"
             else:
-                if target == TARGET_HOMESTATS:
-                    err = await self._try_connect(url, token, name_filter)
-                else:
-                    err = await self._try_push(target, url, token)
+                err = await self._try_push(target, url, token)
                 if err:
                     errors["base"] = err
                 else:
@@ -185,7 +167,6 @@ class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
                         CONF_TARGET: target,
                         "url": url,
                         "token": token,
-                        CONF_NAME_FILTER: name_filter,
                         CONF_SCAN_INTERVAL: int(
                             user_input.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
                         ),
@@ -198,7 +179,6 @@ class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
                     vol.Required(CONF_TARGET, default=TARGET_HOMESTATS): TARGET_SELECTOR,
                     vol.Required("url"): str,
                     vol.Optional("token", default=""): str,
-                    vol.Optional(CONF_NAME_FILTER, default=""): str,
                     vol.Optional(
                         CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL
                     ): INTERVAL_SCHEMA,
@@ -210,7 +190,7 @@ class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
     async def async_step_report(
         self, user_input: dict | None = None
     ) -> FlowResult:
-        """Optional: report Home Assistant's own hardware to the collector."""
+        """Pick the entities whose states are pushed."""
         errors: dict[str, str] = {}
         if user_input is not None:
             chosen = [
@@ -221,21 +201,8 @@ class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
                 *(user_input.get(CONF_EXTRA_ENTITIES) or []),
             ]
             homestats = self._user_data[CONF_TARGET] == TARGET_HOMESTATS
-            if not homestats and not any(chosen):
-                # Push-only targets have nothing to do without sensors.
+            if not any(chosen):
                 errors["base"] = "no_sensors"
-            elif homestats and any(chosen):
-                try:
-                    await push_report(
-                        async_get_clientsession(self.hass),
-                        self._user_data["url"],
-                        self._user_data["token"],
-                        {"hostname": "home-assistant", "uptime_seconds": 0},
-                    )
-                except Unauthorized:
-                    errors["base"] = "token_not_agent"
-                except (Unreachable, ApiError):
-                    errors["base"] = "token_not_agent"
             if not errors:
                 netloc = urlparse(self._user_data["url"]).netloc
                 return self.async_create_entry(
@@ -276,34 +243,6 @@ class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
-    async def async_step_reauth(self, entry_data: dict) -> FlowResult:
-        return await self.async_step_reauth_confirm()
-
-    async def async_step_reauth_confirm(
-        self, user_input: dict | None = None
-    ) -> FlowResult:
-        entry = self.hass.config_entries.async_get_entry(self.context["entry_id"])
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            token = (user_input.get("token") or "").strip()
-            err = await self._try_connect(
-                entry.data["url"], token, entry.data.get(CONF_NAME_FILTER, "")
-            )
-            if err:
-                errors["base"] = err
-            else:
-                self.hass.config_entries.async_update_entry(
-                    entry, data={**entry.data, "token": token}
-                )
-                await self.hass.config_entries.async_reload(entry.entry_id)
-                return self.async_abort(reason="reauth_successful")
-        return self.async_show_form(
-            step_id="reauth_confirm",
-            data_schema=vol.Schema({vol.Optional("token", default=""): str}),
-            description_placeholders={"url": entry.data["url"]},
-            errors=errors,
-        )
-
     @staticmethod
     @callback
     def async_get_options_flow(
@@ -329,9 +268,6 @@ class HomestatsOptionsFlow(OptionsFlow):
     def _schema(self) -> vol.Schema:
         return vol.Schema(
             {
-                vol.Optional(
-                    CONF_NAME_FILTER, default=self._cur(CONF_NAME_FILTER, "")
-                ): str,
                 vol.Optional(
                     CONF_SCAN_INTERVAL,
                     default=self._cur(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
