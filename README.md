@@ -1,6 +1,6 @@
 # HomeStats Custom Component
 
-[![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg?style=for-the-badge)](https://github.com/hacs/integration)
+![Marketplace](https://img.shields.io/badge/Marketplace-Custom_repository-orange.svg?style=for-the-badge)
 ![GitHub Release](https://img.shields.io/github/v/release/snw-dev/homestats-ha?style=for-the-badge)
 ![Maintenance](https://img.shields.io/maintenance/yes/2026?style=for-the-badge)
 
@@ -46,26 +46,31 @@ You can skip the rest of System Monitor's sensors (load, pressure, swap,
 network); HomeStats doesn't use them. Sensors left disabled don't show up
 in the HomeStats pickers.
 
-### Step 2: Install HomeStats with HACS
+### Step 2: Install HomeStats from the Marketplace
 
-You need [HACS](https://hacs.xyz/) installed first.
+**Home Assistant 2026.11 or newer** (built-in Marketplace):
 
-1. Open **HACS → ⋮ (top right) → Custom repositories**.
-2. Paste `https://github.com/snw-dev/homestats-ha`, set the type to **Integration**, and click **Add**.
-3. Search HACS for **HomeStats**, open it and click **Download**.
+1. Go to **Settings → Marketplace**.
+2. Click **⋮ (top right) → Custom repositories**.
+3. Paste `https://github.com/snw-dev/homestats-ha`, set the type to **Integration**, and click **Add**.
+4. Search the Marketplace for **HomeStats**, open it and click **Install**.
 
-Or open this link, which jumps straight to it in your Home Assistant:
+**Older Home Assistant:** do the same steps in [HACS](https://hacs.xyz/),
+the Marketplace's predecessor (install HACS first if you don't have it).
+HACS calls the last step **Download**.
 
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=snw-dev&repository=homestats-ha&category=integration)
-
-**Without HACS:** download the [latest release](https://github.com/snw-dev/homestats-ha/releases/latest)
+**Manual:** download the [latest release](https://github.com/snw-dev/homestats-ha/releases/latest)
 (or the repo as a zip) and copy `custom_components/homestats` into your
 Home Assistant's `/config/custom_components/` folder.
 
+**Updating:** open HomeStats in the Marketplace (or HACS), check for
+updates, install, then do a full restart. A quick reload doesn't load new code.
+
 ### Step 3: Restart Home Assistant
 
-Go to **Settings → System → ⋮ → Restart Home Assistant**. Home Assistant
-only finds HomeStats after a restart; the "add integration" link in step 4
+Go to **Settings → System → ⋮ → Restart Home Assistant** and pick the full
+restart, not "Quick reload". Home Assistant only finds HomeStats after a
+full restart; the "add integration" link in step 4
 says *not found* until you've done this.
 
 ### Step 4: Add the HomeStats integration

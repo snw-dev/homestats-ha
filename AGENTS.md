@@ -1,6 +1,6 @@
-# AGENTS.md: homestats-ha (Home Assistant custom integration, HACS)
+# AGENTS.md: homestats-ha (Home Assistant custom integration)
 
-Public HACS integration (GitHub `snw-dev/homestats-ha`). Home Assistant pushes its own hardware stats
+Public custom integration, installed through the built-in Marketplace (HA 2026.11+, replaces HACS) or HACS on older HA (GitHub `snw-dev/homestats-ha`). Home Assistant pushes its own hardware stats
 (CPU, memory, disks, temps, extra sensors) to a chosen **target**: the HomeStats Go collector
 (`C:\claude\android\HomeStats\collector`), a Prometheus Pushgateway, InfluxDB or a JSON webhook.
 **Push only: never pull collector data back into HA as sensors** (1.4 did, and flooded the owner's HA
@@ -21,7 +21,7 @@ and no hard-coded home URLs/IPs.
 - The config flow and HA glue aren't unit tested (no HA locally): check them by installing on a real HA.
 
 ## Release
-- Bump `version` in `manifest.json`; HACS picks up GitHub releases (tag `vX.Y.Z`).
+- Bump `version` in `manifest.json`; the Marketplace/HACS pick up GitHub releases (tag `vX.Y.Z`).
 
 ## Git workflow
 Branch -> commit (short plain message, no AI attribution) -> push -> `gh pr create --reviewer snw-dev`
@@ -31,3 +31,5 @@ Keep replies short; the owner is quota-limited.
 
 ## Gotchas
 - The HomeStats collector names the agent after the token, so a new token makes a new agent in HomeStats.
+- HA 2026.11+ has a built-in **Marketplace** (Settings → Marketplace) that replaces HACS; docs must lead with it, HACS only for older HA.
+- New Python code needs a full HA restart; "Quick reload" only reloads YAML.
