@@ -10,7 +10,7 @@ import logging
 import platform
 import re
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import __version__ as HA_VERSION
@@ -121,7 +121,36 @@ def display_name(hass: HomeAssistant) -> str:
     return f"Home Assistant ({location})"
 
 
-def build_payload(hass: HomeAssistant, entry: ConfigEntry, started: float) -> dict:
+def _boot_time(hass: HomeAssistant) -> float | None:
+    """Machine boot time from System Monitor's "Last boot" sensor, if any."""
+    all_states = getattr(hass.states, "async_all", None)
+    if all_states is None:
+        return None
+    for state in all_states("sensor"):
+        if (
+            "last_boot" in state.entity_id
+            and state.attributes.get("device_class") == "timestamp"
+        ):
+            try:
+                return datetime.fromisoformat(state.state).timestamp()
+            except (TypeError, ValueError):
+                return None
+    return None
+
+
+async def _source_ip(hass: HomeAssistant) -> str | None:
+    """LAN IP Home Assistant uses to reach the network (HA's network helper)."""
+    try:
+        from homeassistant.components.network import async_get_source_ip
+
+        return await async_get_source_ip(hass)
+    except Exception:  # noqa: BLE001 - optional; never break a report over it
+        return None
+
+
+def build_payload(
+    hass: HomeAssistant, entry: ConfigEntry, started: float, ip: str | None = None
+) -> dict:
     def opt(key: str):
         return entry.options.get(key, entry.data.get(key))
 
@@ -130,8 +159,12 @@ def build_payload(hass: HomeAssistant, entry: ConfigEntry, started: float) -> di
         "os": f"Home Assistant {HA_VERSION}",
         "arch": platform.machine(),
         "agent_version": "homestats-ha",
-        "uptime_seconds": max(0, int(time.time() - started)),
+        # Real machine uptime when System Monitor's Last boot is available,
+        # otherwise time since Home Assistant started.
+        "uptime_seconds": max(0, int(time.time() - (_boot_time(hass) or started))),
     }
+    if ip:
+        payload["ip"] = ip
     cpu = _num(hass, opt(CONF_CPU_ENTITY))
     if cpu is not None:
         payload["cpu_pct"] = cpu
@@ -211,7 +244,7 @@ async def async_start_pusher(hass: HomeAssistant, entry: ConfigEntry) -> None:
     warned: set[str] = set()
 
     async def _report(_now=None) -> None:
-        payload = build_payload(hass, entry, started)
+        payload = build_payload(hass, entry, started, await _source_ip(hass))
         try:
             await push_target(
                 async_get_clientsession(hass), target, base_url, token, payload

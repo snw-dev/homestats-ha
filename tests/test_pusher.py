@@ -91,3 +91,22 @@ def test_extras_carry_unit_in_label():
     hass = Hass({"sensor.w": State(230, "Power", "W")})
     p = pusher.build_payload(hass, entry(**{const.CONF_EXTRA_ENTITIES: ["sensor.w"]}), time.time())
     assert p["extras"] == [{"label": "Power (W)", "value": 230.0}]
+
+
+def test_ip_and_uptime_from_last_boot():
+    boot = State("2026-11-06T01:07:35+00:00", "Last boot")
+    boot.entity_id = "sensor.system_monitor_last_boot"
+    boot.attributes["device_class"] = "timestamp"
+    hass = Hass({})
+    hass.states.async_all = lambda domain=None: [boot]
+    payload = pusher.build_payload(hass, entry(), time.time(), "192.168.0.29")
+    assert payload["ip"] == "192.168.0.29"
+    expected = time.time() - 1793927255  # 2026-11-06T01:07:35Z
+    assert abs(payload["uptime_seconds"] - expected) < 5
+
+
+def test_no_last_boot_or_ip_falls_back():
+    hass = Hass({})
+    payload = pusher.build_payload(hass, entry(), time.time() - 100)
+    assert "ip" not in payload
+    assert 99 <= payload["uptime_seconds"] <= 101
