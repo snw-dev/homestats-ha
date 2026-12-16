@@ -66,19 +66,23 @@ def _guess_sensors(hass) -> dict:
         if not s.entity_id.startswith(f"sensor.{DOMAIN}_")
     ]
 
+    # System Monitor has %-unit pressure sensors (cpu_pressure_some_avg10,
+    # memory_pressure_*) and free-percent sensors that must not win over the
+    # real usage sensors, whatever order states were registered in.
+    def usable(state) -> bool:
+        return pct(state) and not any(
+            has(w, state) for w in ("pressure", "load", "free", "empty")
+        )
+
     def first(*words: str) -> str:
         return next(
-            (
-                s.entity_id
-                for s in sensors
-                if pct(s) and any(has(w, s) for w in words)
-            ),
+            (s.entity_id for s in sensors if usable(s) and any(has(w, s) for w in words)),
             "",
         )
 
     cpu = first("cpu", "processor")
     mem = first("mem", "memory", "ram")
-    disks = [s.entity_id for s in sensors if pct(s) and has("disk", s)]
+    disks = [s.entity_id for s in sensors if usable(s) and has("disk", s)]
     temps = [
         s.entity_id
         for s in sensors
