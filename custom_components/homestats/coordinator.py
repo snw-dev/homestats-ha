@@ -6,9 +6,12 @@ from datetime import timedelta
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryAuthFailed, UpdateFailed
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.helpers.update_coordinator import (
+    DataUpdateCoordinator,
+    UpdateFailed,
+)
 
 from .client import ApiError, Sample, Unauthorized, Unreachable, fetch_latest
 from .const import CONF_NAME_FILTER, CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL, DOMAIN
