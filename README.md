@@ -120,13 +120,17 @@ and a single `value` field. InfluxDB adds the timestamp.
 **Webhook**: any URL. The JSON body is the report itself:
 
 ```json
-{"hostname": "Home", "os": "Home Assistant 2026.12.0", "arch": "x86_64",
- "agent_version": "homestats-ha", "uptime_seconds": 3600, "cpu_pct": 12.5,
+{"hostname": "Home Assistant", "os": "Home Assistant 2026.12.0", "arch": "x86_64",
+ "agent_version": "homestats-ha", "ip": "192.168.1.20", "uptime_seconds": 3600, "cpu_pct": 12.5,
  "mem_used_pct": 48.0,
  "disks": [{"mount": "/", "used_pct": 40.1, "used": 12345, "free": 67890}],
  "temps": [{"label": "Processor temperature", "value": 44.0}],
  "extras": [{"label": "Power (W)", "value": 230.0}]}
 ```
+
+`ip` is Home Assistant's LAN address (left out if unknown). `uptime_seconds`
+is the machine's uptime from System Monitor's **Last boot** sensor when it's
+enabled, otherwise the time since Home Assistant started.
 
 If you set a token, it is sent as `Authorization: Bearer <token>`.
 
