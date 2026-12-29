@@ -145,3 +145,23 @@ async def test_options_need_a_sensor(hass):
         result["flow_id"], {CONF_EXTRA_ENTITIES: ["sensor.power"]}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+async def test_reconfigure_reloads_once_without_warning(hass, push, caplog):
+    entry = await add_entry(hass)
+    push.reset_mock()
+    form = await entry.start_reconfigure_flow(hass)
+    assert form["step_id"] == "reconfigure"
+    result = await hass.config_entries.flow.async_configure(
+        form["flow_id"],
+        {CONF_TARGET: "webhook", "url": "http://example.test/new", "token": "abc"},
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.data["url"] == "http://example.test/new"
+    assert entry.data[CONF_CPU_ENTITY] == "sensor.system_monitor_processor_use"
+    assert entry.title == "example.test (webhook)"
+    # One reload, so one first report, sent to the new target.
+    assert [call.args[2] for call in push.await_args_list] == ["http://example.test/new"]
+    assert "update listener" not in caplog.text

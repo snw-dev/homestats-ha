@@ -244,12 +244,19 @@ class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
                 if err:
                     errors["base"] = err
                 else:
-                    return self.async_update_reload_and_abort(
+                    # The update listener in __init__ does the reload.
+                    self.hass.config_entries.async_update_entry(
                         entry,
                         unique_id=unique_id,
                         title=_title(target, url),
-                        data_updates={CONF_TARGET: target, "url": url, "token": token},
+                        data={
+                            **entry.data,
+                            CONF_TARGET: target,
+                            "url": url,
+                            "token": token,
+                        },
                     )
+                    return self.async_abort(reason="reconfigure_successful")
         data = entry.data
         return self.async_show_form(
             step_id="reconfigure",
