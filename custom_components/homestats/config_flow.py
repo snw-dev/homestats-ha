@@ -34,6 +34,14 @@ from .pusher import display_name
 
 INTERVAL_SCHEMA = vol.All(vol.Coerce(int), vol.Range(min=5, max=3600))
 
+SENSOR_KEYS = (
+    CONF_CPU_ENTITY,
+    CONF_MEM_ENTITY,
+    CONF_TEMPERATURE_ENTITIES,
+    CONF_DISK_ENTITIES,
+    CONF_EXTRA_ENTITIES,
+)
+
 SENSOR_SELECTOR = selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor"))
 
 ANY_SELECTOR = selector.EntitySelector(selector.EntitySelectorConfig())
@@ -51,6 +59,19 @@ def _sensor_multi() -> selector.EntitySelector:
     return selector.EntitySelector(
         selector.EntitySelectorConfig(domain="sensor", multiple=True)
     )
+
+
+def _optional_sensor(key: str, current: str) -> vol.Optional:
+    """Single-sensor field that may be left empty.
+
+    A default is validated and put back when the field is cleared; a suggested
+    value only prefills the form.
+    """
+    return vol.Optional(key, description={"suggested_value": current or None})
+
+
+def _any_sensor(user_input: dict) -> bool:
+    return any(user_input.get(key) for key in SENSOR_KEYS)
 
 
 def _multi_any() -> selector.EntitySelector:
@@ -252,14 +273,7 @@ class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
         """Pick the entities whose states are pushed."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            chosen = [
-                user_input.get(CONF_CPU_ENTITY),
-                user_input.get(CONF_MEM_ENTITY),
-                *(user_input.get(CONF_TEMPERATURE_ENTITIES) or []),
-                *(user_input.get(CONF_DISK_ENTITIES) or []),
-                *(user_input.get(CONF_EXTRA_ENTITIES) or []),
-            ]
-            if not any(chosen):
+            if not _any_sensor(user_input):
                 errors["base"] = "no_sensors"
             if not errors:
                 return self.async_create_entry(
@@ -288,11 +302,11 @@ class HomestatsFlowHandler(ConfigFlow, domain=DOMAIN):
             step_id="report",
             data_schema=vol.Schema(
                 {
-                    vol.Optional(
-                        CONF_CPU_ENTITY, default=guess[CONF_CPU_ENTITY] or None
+                    _optional_sensor(
+                        CONF_CPU_ENTITY, guess[CONF_CPU_ENTITY]
                     ): SENSOR_SELECTOR,
-                    vol.Optional(
-                        CONF_MEM_ENTITY, default=guess[CONF_MEM_ENTITY] or None
+                    _optional_sensor(
+                        CONF_MEM_ENTITY, guess[CONF_MEM_ENTITY]
                     ): SENSOR_SELECTOR,
                     vol.Optional(
                         CONF_TEMPERATURE_ENTITIES,
@@ -321,11 +335,23 @@ class HomestatsOptionsFlow(OptionsFlow):
     async def async_step_init(
         self, user_input: dict | None = None
     ) -> FlowResult:
+        errors: dict[str, str] = {}
+        self._input: dict = {}
         if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
-        return self.async_show_form(step_id="init", data_schema=self._schema())
+            # A cleared picker is missing from user_input. Store "" so the
+            # sensor from entry.data doesn't come back.
+            self._input = {CONF_CPU_ENTITY: "", CONF_MEM_ENTITY: "", **user_input}
+            if _any_sensor(self._input):
+                return self.async_create_entry(title="", data=self._input)
+            errors["base"] = "no_sensors"
+        return self.async_show_form(
+            step_id="init", data_schema=self._schema(), errors=errors
+        )
 
     def _cur(self, key: str, fallback):
+        # Re-show what the user picked (or cleared) after an error.
+        if key in self._input:
+            return self._input[key]
         entry = self.config_entry
         return entry.options.get(key, entry.data.get(key, fallback))
 
@@ -336,11 +362,11 @@ class HomestatsOptionsFlow(OptionsFlow):
                     CONF_SCAN_INTERVAL,
                     default=self._cur(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
                 ): INTERVAL_SCHEMA,
-                vol.Optional(
-                    CONF_CPU_ENTITY, default=self._cur(CONF_CPU_ENTITY, "") or None
+                _optional_sensor(
+                    CONF_CPU_ENTITY, self._cur(CONF_CPU_ENTITY, "")
                 ): SENSOR_SELECTOR,
-                vol.Optional(
-                    CONF_MEM_ENTITY, default=self._cur(CONF_MEM_ENTITY, "") or None
+                _optional_sensor(
+                    CONF_MEM_ENTITY, self._cur(CONF_MEM_ENTITY, "")
                 ): SENSOR_SELECTOR,
                 vol.Optional(
                     CONF_TEMPERATURE_ENTITIES,

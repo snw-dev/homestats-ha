@@ -45,6 +45,9 @@
     }
   },
   "options": {
+    "error": {
+      "no_sensors": "Pick at least one sensor to send."
+    },
     "step": {
       "init": {
         "data": {
